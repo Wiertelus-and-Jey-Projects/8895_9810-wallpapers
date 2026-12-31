@@ -128,6 +128,11 @@ public abstract class N8Live extends LiveWallpaper {
         }
 
         @Override
+        public void darkChanged() {
+            surface.requestRender();
+        }
+
+        @Override
         public void destroy() {
             sense(false);
             surface.destroy();

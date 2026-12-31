@@ -131,6 +131,11 @@ public abstract class S8Live extends LiveWallpaper {
         }
 
         @Override
+        public void darkChanged() {
+            surface.requestRender();
+        }
+
+        @Override
         public void destroy() {
             sense(false);
             surface.destroy();

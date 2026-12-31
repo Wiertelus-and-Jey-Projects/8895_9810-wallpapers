@@ -5,6 +5,7 @@ import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import android.opengl.Matrix;
 import android.util.Log;
+import org.wiertelusjey.wallpapers.DarkPass;
 import org.wiertelusjey.wallpapers.n8.anim.GLEasingHelper;
 import org.wiertelusjey.wallpapers.n8.background.BackgroundSystem;
 import org.wiertelusjey.wallpapers.n8.common.Constants;
@@ -47,6 +48,7 @@ public class GalaxyRenderer extends GalaxyGyroRenderer implements GalaxyRenderer
     private final float[] viewMatrix;
     private final float[] viewProjectionMatrix;
     public float width;
+    private DarkPass darkPass; // Added: dark edition post-process
 
     public GalaxyRenderer(Context context, GLSurfaceView gLSurfaceView, ThemeInterface themeInterface) {
         super(context, gLSurfaceView);
@@ -191,6 +193,7 @@ public class GalaxyRenderer extends GalaxyGyroRenderer implements GalaxyRenderer
         drawSmoke();
         drawTriangle();
         drawParticles();
+        if (this.darkPass != null) this.darkPass.apply((int) this.width, (int) this.height); // Added: dark edition
     }
 
     @Override
@@ -262,6 +265,7 @@ public class GalaxyRenderer extends GalaxyGyroRenderer implements GalaxyRenderer
         for (int i = 0; i < this.componentList.size(); i++) {
             ((GalaxyRenderLifeCycleListener) this.componentList.get(i)).onSurfaceCreated();
         }
+        this.darkPass = new DarkPass(); // Added: reset handles on new EGL context
     }
 
     @Override

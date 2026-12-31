@@ -89,6 +89,11 @@ public abstract class N9Live extends LiveWallpaper {
         @Override public void touch(MotionEvent event) { container.onTouchEvent(event); }
 
         @Override
+        public void darkChanged() {
+            surface.requestRender();
+        }
+
+        @Override
         public void destroy() {
             surface.destroy();
             container.clear();

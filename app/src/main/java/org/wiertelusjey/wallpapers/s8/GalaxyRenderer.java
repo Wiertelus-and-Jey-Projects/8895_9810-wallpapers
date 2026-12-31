@@ -6,6 +6,7 @@ import android.opengl.GLES30;
 import android.opengl.GLSurfaceView;
 import android.opengl.Matrix;
 import android.util.Log;
+import org.wiertelusjey.wallpapers.DarkPass;
 import org.wiertelusjey.wallpapers.anim.GLAnimatorManager;
 import org.wiertelusjey.wallpapers.anim.GLEasingHelper;
 import org.wiertelusjey.wallpapers.s8.background.BackgroundSystem;
@@ -46,6 +47,7 @@ public class GalaxyRenderer extends GalaxyGyroRenderer implements GalaxyRenderer
     private final float[] viewMatrix;
     private final float[] viewProjectionMatrix;
     public float width;
+    private DarkPass darkPass; // Added: dark edition post-process
 
     @Override
     protected void onChangeGyroData(float[] data) {
@@ -107,6 +109,7 @@ public class GalaxyRenderer extends GalaxyGyroRenderer implements GalaxyRenderer
         this.particleSystem.onSurfaceCreated();
         this.smokeSystem.onSurfaceCreated();
         this.backgroundSystem.onSurfaceCreated();
+        this.darkPass = new DarkPass(); // Added: reset handles on new EGL context
     }
 
     @Override
@@ -136,6 +139,7 @@ public class GalaxyRenderer extends GalaxyGyroRenderer implements GalaxyRenderer
         drawTriangle();
         GLES30.glBlendFunc(770, 771);
         drawParticles();
+        if (this.darkPass != null) this.darkPass.apply((int) this.width, (int) this.height); // Added: dark edition
     }
 
     public void onDestroy() {

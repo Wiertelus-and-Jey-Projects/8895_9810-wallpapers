@@ -76,6 +76,14 @@ public class MainActivity extends Activity {
         list.setSelector(android.R.color.transparent);
         list.setItemsCanFocus(true);
         list.setClipToPadding(false);
+        Button darkButton = new Button(this, null, android.R.attr.borderlessButtonStyle);
+        darkButton.setAllCaps(false);
+        darkButton.setTextColor(0xFF8AB4F8);
+        darkButton.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        darkButton.setPadding(dp(8), dp(8), dp(8), 0);
+        updateDarkButton(darkButton);
+        darkButton.setOnClickListener(v -> chooseDark(darkButton));
+        list.addHeaderView(darkButton, null, false);
         list.setAdapter(adapter);
         // Pictures may pass below the gesture bar, but not behind the clock.
         FrameLayout root = new FrameLayout(this);
@@ -183,6 +191,31 @@ public class MainActivity extends Activity {
                     Packs.delete(this, phone.id);
                     adapter.notifyDataSetChanged();
                 })
+                .show();
+    }
+
+    private void updateDarkButton(Button button) {
+        int m = DarkEdition.mode(this);
+        int label = m == DarkEdition.ALWAYS ? R.string.dark_always
+                : m == DarkEdition.OFF ? R.string.dark_off : R.string.dark_auto;
+        button.setText(getString(R.string.dark_edition_value, getString(label)));
+    }
+
+    private void chooseDark(Button button) {
+        String[] choices = {
+            getString(R.string.dark_auto),
+            getString(R.string.dark_always),
+            getString(R.string.dark_off),
+        };
+        int current = DarkEdition.mode(this);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.dark_edition)
+                .setSingleChoiceItems(choices, current, (d, which) -> {
+                    DarkEdition.setMode(this, which);
+                    updateDarkButton(button);
+                    d.dismiss();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }
 

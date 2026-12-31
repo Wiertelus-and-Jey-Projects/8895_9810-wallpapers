@@ -2,13 +2,13 @@ package org.wiertelusjey.wallpapers;
 
 import android.app.Activity;
 import android.app.WallpaperManager;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Matrix;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
-import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -29,19 +29,26 @@ import java.io.InputStream;
 public class PreviewActivity extends Activity {
     static final String NAME = "name";
     private static final String SHIFT = "shift";
+    private static final String DARK = "dark";
 
     private String name;
     private ImageView picture;
     private LinearLayout buttons;
-    private Bitmap bitmap;
+    private TextView moon;
+    private Bitmap lightBitmap;
+    private Bitmap darkBitmap;
     private int size; // of the full picture, 0 until it is loaded; the bitmap may be smaller
     private float shift = 0.5f; // visible part: 0 left or top end, 1 the other end
+    private boolean dark;
+    private float strength; // of the dark edition for this picture
     private boolean busy;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         name = getIntent().getStringExtra(NAME);
+        strength = DarkEdition.strength(this, name);
+        dark = state != null ? state.getBoolean(DARK, false) : DarkEdition.isDark(this);
         if (state != null) shift = state.getFloat(SHIFT, shift);
 
         FrameLayout root = new FrameLayout(this);
@@ -53,6 +60,8 @@ public class PreviewActivity extends Activity {
         root.addView(picture, new FrameLayout.LayoutParams(-1, -1));
 
         buttons = new LinearLayout(this);
+        buttons.setGravity(Gravity.CENTER_VERTICAL);
+        addMoonButton();
         addButton(R.string.home, WallpaperManager.FLAG_SYSTEM);
         addButton(R.string.lock, WallpaperManager.FLAG_LOCK);
         addButton(R.string.both, WallpaperManager.FLAG_SYSTEM | WallpaperManager.FLAG_LOCK);
@@ -69,8 +78,8 @@ public class PreviewActivity extends Activity {
 
         // Something to look at until the large one is ready.
         try (InputStream in = getAssets().open(Catalog.thumb(name))) {
-            bitmap = BitmapFactory.decodeStream(in);
-            picture.setImageBitmap(bitmap);
+            lightBitmap = BitmapFactory.decodeStream(in);
+            showBitmap();
         } catch (IOException e) {
             throw new IllegalStateException(name, e); // part of the APK
         }
@@ -84,6 +93,7 @@ public class PreviewActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putFloat(SHIFT, shift);
+        out.putBoolean(DARK, dark);
     }
 
     private int dp(int value) {
@@ -92,6 +102,41 @@ public class PreviewActivity extends Activity {
 
     private boolean isTablet() {
         return getResources().getConfiguration().smallestScreenWidthDp >= 600;
+    }
+
+    private boolean shouldRotate() {
+        return (name.startsWith("s10_") || name.startsWith("n10_"))
+                && picture.getWidth() > picture.getHeight();
+    }
+
+    private void addMoonButton() {
+        moon = new TextView(this);
+        moon.setText("\u263E");
+        moon.setContentDescription(getString(R.string.dark_toggle));
+        moon.setTextSize(18);
+        moon.setGravity(Gravity.CENTER);
+        moon.setMinWidth(dp(48));
+        moon.setMinHeight(dp(48));
+        moon.setPadding(dp(8), 0, dp(8), 0);
+        moon.setFocusable(true);
+        styleMoon();
+        moon.setOnClickListener(v -> {
+            if (busy) return;
+            dark = !dark;
+            styleMoon();
+            showBitmap();
+        });
+        LinearLayout.LayoutParams margin = new LinearLayout.LayoutParams(-2, -2);
+        margin.setMargins(dp(6), 0, dp(6), 0);
+        buttons.addView(moon, margin);
+    }
+
+    private void styleMoon() {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setCornerRadius(dp(24));
+        shape.setColor(dark ? 0xD08AB4F8 : 0xB0202020);
+        moon.setTextColor(dark ? 0xFF000000 : 0xFFFFFFFF);
+        moon.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), shape, null));
     }
 
     private void addButton(int text, int which) {
@@ -114,6 +159,33 @@ public class PreviewActivity extends Activity {
         buttons.addView(button, margin);
     }
 
+    private void showBitmap() {
+        if (!dark) {
+            picture.setImageBitmap(lightBitmap);
+            place();
+            return;
+        }
+        if (darkBitmap != null) {
+            picture.setImageBitmap(darkBitmap);
+            place();
+            return;
+        }
+        Bitmap src = lightBitmap;
+        if (src == null) return;
+        new Thread(() -> {
+            Bitmap d = DarkEdition.apply(src, strength);
+            runOnUiThread(() -> {
+                if (lightBitmap == src) {
+                    darkBitmap = d;
+                    if (dark) {
+                        picture.setImageBitmap(darkBitmap);
+                        place();
+                    }
+                }
+            });
+        }).start();
+    }
+
     private void load(int longSide) {
         BitmapFactory.Options options = new BitmapFactory.Options();
         try {
@@ -129,11 +201,12 @@ public class PreviewActivity extends Activity {
             try (InputStream in = Packs.picture(this, name)) {
                 loaded = BitmapFactory.decodeStream(in, null, options);
             }
+            Bitmap loadedDark = dark ? DarkEdition.apply(loaded, strength) : null;
             runOnUiThread(() -> {
                 size = full;
-                bitmap = loaded;
-                picture.setImageBitmap(loaded);
-                place();
+                lightBitmap = loaded;
+                darkBitmap = loadedDark;
+                showBitmap();
             });
         } catch (IOException e) {
             throw new IllegalStateException(name, e); // part of the APK
@@ -141,11 +214,16 @@ public class PreviewActivity extends Activity {
     }
 
     private void place() {
-        if (bitmap == null || picture.getWidth() == 0) return;
+        Bitmap bmp = dark && darkBitmap != null ? darkBitmap : lightBitmap;
+        if (bmp == null || picture.getWidth() == 0) return;
         int w = picture.getWidth(), h = picture.getHeight();
-        float scale = Math.max(w, h) / (float) bitmap.getWidth();
+        float scale = Math.max(w, h) / (float) bmp.getWidth();
         Matrix matrix = new Matrix();
         matrix.setScale(scale, scale);
+        if (shouldRotate()) {
+            float half = bmp.getWidth() * scale * 0.5f;
+            matrix.postRotate(90f, half, half);
+        }
         float hidden = Math.abs(h - w) * shift;
         matrix.postTranslate(h > w ? -hidden : 0, h > w ? 0 : -hidden);
         picture.setImageMatrix(matrix);
@@ -187,11 +265,42 @@ public class PreviewActivity extends Activity {
         buttons.setAlpha(0.4f);
         toast(getString(R.string.setting));
         Rect part = visiblePart();
+        boolean rotate = shouldRotate();
+        boolean useDark = dark;
         // Takes a second or two for the large ones.
         new Thread(() -> {
             String message;
-            try (InputStream in = Packs.picture(this, name)) {
-                manager.setStream(in, part, true, which);
+            try {
+                if (!rotate && !useDark) {
+                    try (InputStream in = Packs.picture(this, name)) {
+                        manager.setStream(in, part, true, which);
+                    }
+                } else {
+                    Bitmap full;
+                    BitmapFactory.Options opts = new BitmapFactory.Options();
+                    opts.inMutable = useDark;
+                    try (InputStream in = Packs.picture(this, name)) {
+                        full = BitmapFactory.decodeStream(in, null, opts);
+                    }
+                    if (useDark) {
+                        int w = full.getWidth(), h = full.getHeight();
+                        int[] row = new int[w];
+                        for (int y = 0; y < h; y++) {
+                            full.getPixels(row, 0, w, 0, y, w, 1);
+                            DarkEdition.darkenRow(row, y, strength);
+                            full.setPixels(row, 0, w, 0, y, w, 1);
+                        }
+                    }
+                    if (rotate) {
+                        Matrix m = new Matrix();
+                        m.postRotate(90f);
+                        Bitmap turned = Bitmap.createBitmap(full, 0, 0, full.getWidth(), full.getHeight(), m, false);
+                        if (turned != full) full.recycle();
+                        full = turned;
+                    }
+                    manager.setBitmap(full, part, true, which);
+                    full.recycle();
+                }
                 message = getString(R.string.done);
             } catch (IOException | RuntimeException e) {
                 message = getString(R.string.failed, e.getMessage());

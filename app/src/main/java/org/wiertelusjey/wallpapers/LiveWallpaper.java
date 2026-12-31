@@ -1,17 +1,20 @@
 package org.wiertelusjey.wallpapers;
 
 import android.app.KeyguardManager;
+import android.animation.ValueAnimator;
 import android.app.WallpaperColors;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -41,6 +44,9 @@ abstract class LiveWallpaper extends WallpaperService {
         default void surface(SurfaceHolder holder) {}
 
         default void surfaceGone() {}
+
+        /** Dark edition fade changed (0 = normal, 1 = dark). */
+        default void darkChanged() {}
     }
 
     /** Called after the surface holder is ready. */
@@ -49,9 +55,18 @@ abstract class LiveWallpaper extends WallpaperService {
     /** The picture in assets/thumb with the same colours. */
     abstract String picture();
 
+    private SceneEngine currentEngine;
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (currentEngine != null) currentEngine.syncDark(true);
+    }
+
     @Override
     public Engine onCreateEngine() {
-        return new SceneEngine();
+        currentEngine = new SceneEngine();
+        return currentEngine;
     }
 
     private final class SceneEngine extends Engine {
@@ -64,6 +79,9 @@ abstract class LiveWallpaper extends WallpaperService {
         private boolean demoLocked;
         /** The lock screen is leaving, though the system still reports it. */
         private boolean unlocking;
+        private boolean dark;
+        private float strength;
+        private ValueAnimator darkFade;
         private final Runnable watch = this::follow;
         private final BroadcastReceiver screen = new BroadcastReceiver() {
             @Override
@@ -78,6 +96,9 @@ abstract class LiveWallpaper extends WallpaperService {
         public void onCreate(SurfaceHolder holder) {
             super.onCreate(holder);
             setTouchEventsEnabled(true);
+            dark = DarkEdition.isDark(LiveWallpaper.this);
+            strength = DarkEdition.strength(LiveWallpaper.this, picture());
+            DarkPass.amount = dark ? strength : 0f;
             // After "remove" or on a restored phone the pack can be missing.
             scene = Packs.ready(LiveWallpaper.this, Packs.idOf(picture())) ? createScene(holder) : new Still();
             if (!isPreview()) {
@@ -103,6 +124,8 @@ abstract class LiveWallpaper extends WallpaperService {
         @Override
         public void onDestroy() {
             handler.removeCallbacksAndMessages(null);
+            if (currentEngine == this) currentEngine = null;
+            if (darkFade != null) darkFade.cancel();
             if (!isPreview()) unregisterReceiver(screen);
             super.onDestroy();
             scene.destroy();
@@ -111,12 +134,33 @@ abstract class LiveWallpaper extends WallpaperService {
         @Override
         public void onVisibilityChanged(boolean visible) {
             super.onVisibilityChanged(visible);
+            if (visible) syncDark(false);
             scene.visible(visible);
             handler.removeCallbacks(demo);
             handler.removeCallbacks(watch);
             if (!visible) return;
             if (isPreview()) demoStep();
             else follow();
+        }
+
+        private void syncDark(boolean animate) {
+            boolean next = DarkEdition.isDark(LiveWallpaper.this);
+            if (next == dark) return;
+            dark = next;
+            if (darkFade != null) darkFade.cancel();
+            if (animate && isVisible()) {
+                darkFade = ValueAnimator.ofFloat(DarkPass.amount, next ? strength : 0f);
+                darkFade.setDuration(600);
+                darkFade.addUpdateListener(a -> {
+                    DarkPass.amount = (float) a.getAnimatedValue();
+                    scene.darkChanged();
+                });
+                darkFade.start();
+            } else {
+                DarkPass.amount = next ? strength : 0f;
+                scene.darkChanged();
+            }
+            if (Build.VERSION.SDK_INT >= 27) notifyColorsChanged();
         }
 
         /** Shows what fits: nothing, the lock screen or the home screen look. */
@@ -175,9 +219,10 @@ abstract class LiveWallpaper extends WallpaperService {
 
         @Override
         public WallpaperColors onComputeColors() {
-            if (android.os.Build.VERSION.SDK_INT < 27) return null;
+            if (Build.VERSION.SDK_INT < 27) return null;
             try (InputStream in = getAssets().open(Catalog.thumb(picture()))) {
                 Bitmap bitmap = BitmapFactory.decodeStream(in);
+                if (dark) bitmap = DarkEdition.apply(bitmap, strength);
                 return WallpaperColors.fromBitmap(bitmap);
             } catch (IOException e) {
                 return null;

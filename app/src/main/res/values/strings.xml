@@ -17,4 +17,10 @@
     <string name="remove">Remove</string>
     <string name="remove_ask">Remove the pictures of this phone from the device? You can download them again. A picture you set stays.</string>
     <string name="remove_used">Choose another wallpaper first, this one is in use</string>
+    <string name="dark_auto">Automatic (dark theme)</string>
+    <string name="dark_always">Always</string>
+    <string name="dark_off">Off</string>
+    <string name="dark_edition">Dark edition</string>
+    <string name="dark_edition_value">Dark edition: %1$s</string>
+    <string name="dark_toggle">Dark edition</string>
 </resources>
