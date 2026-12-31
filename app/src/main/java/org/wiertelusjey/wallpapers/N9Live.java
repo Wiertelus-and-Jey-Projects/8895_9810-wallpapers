@@ -54,11 +54,6 @@ public abstract class N9Live extends LiveWallpaper {
     }
 
     @Override
-    boolean supportsAod() {
-        return true;
-    }
-
-    @Override
     Scene createScene(SurfaceHolder holder) {
         return new Fractal(holder);
     }
@@ -96,20 +91,6 @@ public abstract class N9Live extends LiveWallpaper {
         @Override
         public void darkChanged() {
             surface.requestRender();
-        }
-
-        @Override
-        public void aod(boolean active) {
-            container.setAod(active);
-            if (!active) return; // what comes next starts from this look
-            visible(true);
-            black();
-            lock();
-        }
-
-        @Override
-        public void aodTick(int step) {
-            container.setAodStep(step);
         }
 
         @Override

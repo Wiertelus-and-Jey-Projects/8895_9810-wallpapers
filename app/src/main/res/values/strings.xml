@@ -28,7 +28,7 @@
     <string name="aod_on">On</string>
     <string name="aod_off">Off</string>
     <string name="aod_value">AOD: %1$s</string>
-    <string name="aod_note">For S8, Note 8, S9 and Note 9 live wallpapers. Needs phone support, such as Samsung\'s "Show lock screen wallpaper".</string>
+    <string name="aod_note">For the S8, Note 8 and S9 live wallpapers. Needs phone support, such as Samsung\'s "Show lock screen wallpaper".</string>
     <string name="aod_turn_on">Turn on</string>
     <string name="aod_turn_off">Turn off</string>
 </resources>

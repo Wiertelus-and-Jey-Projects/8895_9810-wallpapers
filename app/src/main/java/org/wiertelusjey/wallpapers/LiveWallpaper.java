@@ -260,7 +260,7 @@ abstract class LiveWallpaper extends WallpaperService {
             DarkPass.black = true;
             DarkPass.amount = 0f;
             scene.aod(true);
-            handler.postDelayed(aodTicker, AOD_TICK_MILLIS);
+            handler.postDelayed(aodTicker, 100);
         }
 
         /** Back to the normal look, the caller says which one. */

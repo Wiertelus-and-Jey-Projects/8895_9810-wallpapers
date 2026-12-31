@@ -112,7 +112,10 @@ public abstract class S9Live extends LiveWallpaper {
             visible(true);
             black();
             container.resetProperties();
-            change(1); // the real always-on look of the S9
+            mode = 1;
+            // The real always-on look of the S9, but at once: a phone that is
+            // almost asleep plays the four seconds of fading in much too slowly.
+            container.changeMode(1, false);
         }
 
         @Override

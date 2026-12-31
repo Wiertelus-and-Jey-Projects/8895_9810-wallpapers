@@ -237,8 +237,6 @@ public class InfinityMainContainer implements IWbglContainer {
 
     /** Added: a little movement once per second. */
     public void setAodStep(int step) {
-        // The display may be too sleepy to finish the start animation.
-        if (step == 6 && this.mElementAnimator != null) this.mElementAnimator.endAllAnimations();
         if (this.mElementData != null) this.mElementData.aodStep = step;
         this.mSurfaceView.requestRender();
     }
