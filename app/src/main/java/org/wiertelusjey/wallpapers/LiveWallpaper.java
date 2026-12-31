@@ -36,6 +36,11 @@ abstract class LiveWallpaper extends WallpaperService {
         void home();
         void touch(MotionEvent event);
         void destroy();
+
+        /** New or changed surface. Not needed with a GLSurfaceView, which listens itself. */
+        default void surface(SurfaceHolder holder) {}
+
+        default void surfaceGone() {}
     }
 
     /** Called after the surface holder is ready. */
@@ -74,7 +79,7 @@ abstract class LiveWallpaper extends WallpaperService {
             super.onCreate(holder);
             setTouchEventsEnabled(true);
             // After "remove" or on a restored phone the pack can be missing.
-            scene = Packs.ready(LiveWallpaper.this, Packs.idOf(picture())) ? createScene(holder) : new Still(holder);
+            scene = Packs.ready(LiveWallpaper.this, Packs.idOf(picture())) ? createScene(holder) : new Still();
             if (!isPreview()) {
                 IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
                 filter.addAction(Intent.ACTION_SCREEN_ON);
@@ -86,7 +91,13 @@ abstract class LiveWallpaper extends WallpaperService {
         @Override
         public void onSurfaceChanged(SurfaceHolder holder, int format, int width, int height) {
             super.onSurfaceChanged(holder, format, width, height);
-            if (scene instanceof Still) ((Still) scene).draw();
+            scene.surface(holder);
+        }
+
+        @Override
+        public void onSurfaceDestroyed(SurfaceHolder holder) {
+            scene.surfaceGone();
+            super.onSurfaceDestroyed(holder);
         }
 
         @Override
@@ -176,13 +187,8 @@ abstract class LiveWallpaper extends WallpaperService {
 
     /** The small preview picture, for when the pack is not there. */
     private final class Still implements Scene {
-        private final SurfaceHolder holder;
-
-        Still(SurfaceHolder holder) {
-            this.holder = holder;
-        }
-
-        void draw() {
+        @Override
+        public void surface(SurfaceHolder holder) {
             Canvas canvas = holder.lockCanvas();
             if (canvas == null) return;
             try (InputStream in = getAssets().open(Catalog.thumb(picture()))) {

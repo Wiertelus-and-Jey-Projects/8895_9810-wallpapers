@@ -286,5 +286,31 @@
                 android:name="android.service.wallpaper"
                 android:resource="@xml/n9_live_silver" />
         </service>
+        <service
+            android:name=".N10Live$Silver"
+            android:exported="true"
+            android:label="Note 10+ Silver"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n10_live_silver">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n10_live_silver" />
+        </service>
+        <service
+            android:name=".N10Live$Black"
+            android:exported="true"
+            android:label="Note 10+ Black"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n10_live_black">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n10_live_black" />
+        </service>
     </application>
 </manifest>

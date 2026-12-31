@@ -1,9 +1,10 @@
 # S8 S9 Note Wallpapers
 
-The original wallpapers of the Galaxy S8, S9, Note 8 and Note 9 (Exynos 8895 and 9810) in one Android app.
+The original wallpapers of the Galaxy S8, S9, S10+, Note 8, Note 9 and Note 10+ in one Android app.
 
-- 20 animated ones, with Samsung's own animation: S8 (6), Note 8 (4), S9 (5), Note 9 (5). They change between lock and home screen when unlocking and follow the movement of the device
-- 56 pictures: lock screens, home screens and the extra ones, 2560x2560 or larger
+- 20 animated ones with Samsung's own animation: S8 (6), Note 8 (4), S9 (5), Note 9 (5). They change between lock and home screen when unlocking and follow the movement of the device
+- 2 video ones from the Note 10+. They run on the lock screen and come to rest after unlocking
+- 90 pictures: lock screens, home screens and the extra ones, 2560x2560 or larger
 - Phones and tablets, upright and sideways
 - Set as home screen, lock screen or both. On a phone, drag the picture to choose the visible part
 - No internet, no ads, no other libraries. The only permission is setting the wallpaper
@@ -13,7 +14,7 @@ The original wallpapers of the Galaxy S8, S9, Note 8 and Note 9 (Exynos 8895 and
 
 ## Install
 
-Take the APK from [Releases](../../releases), about 135 MB.
+Take the APK from [Releases](../../releases), about 220 MB.
 
 ## Build
 
@@ -42,6 +43,8 @@ The APK is in `app/build/outputs/apk/full/release/`. The signing key `app/shared
 | S9 lock screen | `system/priv-app/SystemUI/SystemUI.apk` | `keyguard_default_wallpaper*` |
 | S9 home, extra | `system/priv-app/wallpaper-res/wallpaper-res.apk` | `default_wallpaper*`, `essential_built_in_wallpaper_1..5` |
 | Note 8, Note 9 | same places | same names |
+| S10+ | `system/priv-app/wallpaper-res`, `system/priv-app/MultipleWallpaperResource` | `wallpaper_001..006`, `wallpaper_1..10` and colours |
+| Note 10+ | `system/priv-app/wallpaper-res` | `wallpaper_001..012`, `video_silver.mp4`, `video_essential.mp4` |
 
 The pictures in `packs/` are JPEG 4:4:4 with quality 95, made with `tools/compress.py` from lossless ones. Soft gradients move by about 1 of 256 steps at most, so there are no stripes. The lossless S8 and S9 ones are in the git history (tag `v1.3`, `app/src/main/assets/full`). The DeX pictures are left out.
 
@@ -61,6 +64,8 @@ qemu-aarch64-static -L root -E LD_LIBRARY_PATH=/system/lib64 qmg in.qmg out.rgba
 `s8/`, `s9/`, `n8/`, `n9/`, `anim/` and `sine/` are Samsung's own code from `com.android.systemui.infinity` in the SystemUI.apk of each phone, decompiled and changed as little as possible, with its textures, shaders and shapes. `LiveWallpaper.java`, the four `*Live.java` and `Gyro.java` are new and connect it to normal Android: Samsung's lock screen sends its own commands for lock and unlock, here the screen and unlock broadcasts are used. The always-on display part is left out.
 
 The Note 8 code is not in the APK but in `oat/arm64/SystemUI.vdex`. `vdexExtractor` gets it out, and `tools/cdex.py` turns its compact dex files into normal ones for jadx.
+
+The Note 10+ ones are videos, 15 seconds forward and the same backward. `N10Live.java` plays them. The silver one was made smaller with `tools/video.py`; the black one is the original file, because it did not get smaller.
 
 ## Adding a picture
 
