@@ -71,7 +71,8 @@ abstract class LiveWallpaper extends WallpaperService {
 
     private final class SceneEngine extends Engine {
         private static final long DEMO_MILLIS = 4000;
-        private static final long WATCH_MILLIS = 60;
+        private static final long WATCH_MILLIS = 50;
+        private static final long STAY_MILLIS = 2000;
 
         private final Handler handler = new Handler(Looper.getMainLooper());
         private final Runnable demo = this::demoStep;
@@ -83,6 +84,9 @@ abstract class LiveWallpaper extends WallpaperService {
         private float strength;
         private ValueAnimator darkFade;
         private final Runnable watch = this::follow;
+        private boolean deviceLocked;
+        private boolean staysOnLockScreen;
+        private final Runnable check = this::checkLeft;
         private final BroadcastReceiver screen = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
@@ -169,6 +173,11 @@ abstract class LiveWallpaper extends WallpaperService {
             if (!getSystemService(PowerManager.class).isInteractive()) {
                 sleep();
             } else if (!unlocking && getSystemService(KeyguardManager.class).isKeyguardLocked()) {
+                if (justAuthenticated()) {
+                    unlock();
+                    handler.postDelayed(check, STAY_MILLIS);
+                    return;
+                }
                 scene.lock();
                 // For systems without the early command below. The unlock
                 // broadcast comes when the home screen is already there.
@@ -178,8 +187,30 @@ abstract class LiveWallpaper extends WallpaperService {
             }
         }
 
+        /**
+         * The finger or PIN was just accepted. Phones without the early command
+         * (Xiaomi) report this half a second before the lock screen is gone.
+         */
+        private boolean justAuthenticated() {
+            boolean locked = getSystemService(KeyguardManager.class).isDeviceLocked();
+            boolean opened = deviceLocked && !locked;
+            deviceLocked = locked;
+            return opened && !staysOnLockScreen;
+        }
+
+        /** Some phones stay on the lock screen after recognising a face. Then that sign is of no use. */
+        private void checkLeft() {
+            if (!unlocking || !getSystemService(KeyguardManager.class).isKeyguardLocked()) return;
+            staysOnLockScreen = true;
+            unlocking = false;
+            follow();
+        }
+
         private void sleep() {
             unlocking = false;
+            // So a finger on the dark screen counts too: it wakes up with the lock open.
+            deviceLocked = getSystemService(KeyguardManager.class).isDeviceSecure();
+            handler.removeCallbacks(check);
             handler.removeCallbacks(watch);
             scene.black();
         }
