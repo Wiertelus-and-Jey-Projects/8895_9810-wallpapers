@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -46,16 +47,20 @@ abstract class LiveWallpaper extends WallpaperService {
 
     private final class SceneEngine extends Engine {
         private static final long DEMO_MILLIS = 4000;
+        private static final long WATCH_MILLIS = 60;
 
         private final Handler handler = new Handler(Looper.getMainLooper());
         private final Runnable demo = this::demoStep;
         private Scene scene;
         private boolean demoLocked;
+        /** The lock screen is leaving, though the system still reports it. */
+        private boolean unlocking;
+        private final Runnable watch = this::follow;
         private final BroadcastReceiver screen = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) scene.black();
-                else if (Intent.ACTION_USER_PRESENT.equals(intent.getAction())) scene.home();
+                if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) sleep();
+                else if (Intent.ACTION_USER_PRESENT.equals(intent.getAction())) unlock();
                 else follow();
             }
         };
@@ -75,7 +80,7 @@ abstract class LiveWallpaper extends WallpaperService {
 
         @Override
         public void onDestroy() {
-            handler.removeCallbacks(demo);
+            handler.removeCallbacksAndMessages(null);
             if (!isPreview()) unregisterReceiver(screen);
             super.onDestroy();
             scene.destroy();
@@ -86,6 +91,7 @@ abstract class LiveWallpaper extends WallpaperService {
             super.onVisibilityChanged(visible);
             scene.visible(visible);
             handler.removeCallbacks(demo);
+            handler.removeCallbacks(watch);
             if (!visible) return;
             if (isPreview()) demoStep();
             else follow();
@@ -93,9 +99,43 @@ abstract class LiveWallpaper extends WallpaperService {
 
         /** Shows what fits: nothing, the lock screen or the home screen look. */
         private void follow() {
-            if (!getSystemService(PowerManager.class).isInteractive()) scene.black();
-            else if (getSystemService(KeyguardManager.class).isKeyguardLocked()) scene.lock();
-            else scene.home();
+            handler.removeCallbacks(watch);
+            if (!getSystemService(PowerManager.class).isInteractive()) {
+                sleep();
+            } else if (!unlocking && getSystemService(KeyguardManager.class).isKeyguardLocked()) {
+                scene.lock();
+                // For systems without the early command below. The unlock
+                // broadcast comes when the home screen is already there.
+                if (isVisible()) handler.postDelayed(watch, WATCH_MILLIS);
+            } else {
+                scene.home();
+            }
+        }
+
+        private void sleep() {
+            unlocking = false;
+            handler.removeCallbacks(watch);
+            scene.black();
+        }
+
+        private void unlock() {
+            unlocking = true;
+            handler.removeCallbacks(watch);
+            scene.home();
+        }
+
+        @Override
+        public Bundle onCommand(String action, int x, int y, int z, Bundle extras, boolean result) {
+            if (!isPreview() && action != null) {
+                switch (action) {
+                    case "android.wallpaper.keyguardgoingaway": // start of the unlock, newer Android
+                    case "ACTION_UNLOCK": // the same from Samsung's lock screen
+                        unlock();
+                        break;
+                    default:
+                }
+            }
+            return super.onCommand(action, x, y, z, extras, result);
         }
 
         /** The preview changes between both looks. */

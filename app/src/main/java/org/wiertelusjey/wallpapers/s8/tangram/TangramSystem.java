@@ -82,6 +82,9 @@ public abstract class TangramSystem {
     }
 
     public void onSurfaceCreated() {
+        // After a lost GL context this runs again.
+        this.datas.clear();
+        this.tagrams.clear();
         makeTangramData();
         this.textureProgram = new TangramTextureShaderProgram(this.context);
         for (int i = 0; i < this.tangramMapData.VERTEX_DATA.length; i++) {

@@ -146,7 +146,10 @@ public abstract class BackgroundSystem {
         }
         if (this.backgroundLockAlpha != 0.0f) {
             this.textureProgramLock.useProgram();
-            this.textureProgramLock.setUniforms(viewProjectionMatrix, this.textureLock, this.backgroundLockAlpha);
+            // Changed from the original: while both are visible, the lower one stays
+            // solid. Two half transparent pictures let the black behind shine through.
+            float alpha = this.backgroundHomeAlpha != 0.0f ? 1.0f : this.backgroundLockAlpha;
+            this.textureProgramLock.setUniforms(viewProjectionMatrix, this.textureLock, alpha);
             this.backgroundLock.bindData(this.textureProgramLock);
             this.backgroundLock.draw();
         }
