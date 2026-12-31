@@ -1,5 +1,6 @@
 package org.wiertelusjey.wallpapers.s8.background;
 
+import org.wiertelusjey.wallpapers.DarkPass;
 import android.content.Context;
 import android.opengl.GLSurfaceView;
 import android.util.Log;
@@ -141,6 +142,7 @@ public abstract class BackgroundSystem {
     }
 
     public void draw(float[] viewProjectionMatrix) {
+        if (DarkPass.black) return; // Added: black edition, only the parts on it
         if (this.backgroundLockAlpha == 0.0f && this.backgroundHomeAlpha == 0.0f) {
             return;
         }

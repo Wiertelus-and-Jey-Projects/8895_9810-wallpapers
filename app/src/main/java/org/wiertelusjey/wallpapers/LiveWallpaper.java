@@ -100,7 +100,8 @@ abstract class LiveWallpaper extends WallpaperService {
         public void onCreate(SurfaceHolder holder) {
             super.onCreate(holder);
             setTouchEventsEnabled(true);
-            dark = DarkEdition.isDark(LiveWallpaper.this);
+            DarkPass.black = isBlack();
+            dark = !DarkPass.black && DarkEdition.isDark(LiveWallpaper.this);
             strength = DarkEdition.strength(LiveWallpaper.this, picture());
             DarkPass.amount = dark ? strength : 0f;
             // After "remove" or on a restored phone the pack can be missing.
@@ -147,9 +148,17 @@ abstract class LiveWallpaper extends WallpaperService {
             else follow();
         }
 
+        private boolean isBlack() {
+            // The S10+ and Note 10+ are one picture, without a background to leave out.
+            return DarkEdition.mode(LiveWallpaper.this) == DarkEdition.BLACK
+                    && !picture().startsWith("s10_") && !picture().startsWith("n10_");
+        }
+
         private void syncDark(boolean animate) {
-            boolean next = DarkEdition.isDark(LiveWallpaper.this);
-            if (next == dark) return;
+            boolean black = isBlack();
+            boolean next = !black && DarkEdition.isDark(LiveWallpaper.this);
+            if (next == dark && black == DarkPass.black) return;
+            DarkPass.black = black;
             dark = next;
             if (darkFade != null) darkFade.cancel();
             if (animate && isVisible()) {
@@ -260,7 +269,7 @@ abstract class LiveWallpaper extends WallpaperService {
                 Bitmap bitmap = BitmapFactory.decodeStream(in);
                 if (dark) bitmap = DarkEdition.apply(bitmap, strength);
                 WallpaperColors colors = WallpaperColors.fromBitmap(bitmap);
-                boolean brightTop = topLuminance(bitmap) > 0.45f;
+                boolean brightTop = !DarkPass.black && topLuminance(bitmap) > 0.45f;
                 if (Build.VERSION.SDK_INT < 31) {
                     // No way to give the hint here, but without one the text is white.
                     return brightTop ? colors : new WallpaperColors(

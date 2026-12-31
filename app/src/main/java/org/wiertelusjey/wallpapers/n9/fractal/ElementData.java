@@ -1,5 +1,6 @@
 package org.wiertelusjey.wallpapers.n9.fractal;
 
+import org.wiertelusjey.wallpapers.DarkPass;
 import android.content.Context;
 import android.graphics.Rect;
 import android.opengl.GLES20;
@@ -195,8 +196,18 @@ public class ElementData {
             }
             GLES20.glDisable(2929);
             if (this.mHomeWorld != null && this.mHomeBgContainer != null) {
-                this.mHomeBgContainer.setWithBlending(z);
+                // Added: in the black edition the home picture only darkens what is below it.
+                boolean black = DarkPass.black;
+                if (black) {
+                    GLES20.glEnable(GLES20.GL_BLEND);
+                    GLES20.glBlendFunc(GLES20.GL_ZERO, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+                }
+                this.mHomeBgContainer.setWithBlending(z || black);
                 drawShape(this.mHomeBgContainer, this.mHomeWorld, this.homeShapeAlpha);
+                if (black) {
+                    GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+                    if (!z) GLES20.glDisable(GLES20.GL_BLEND);
+                }
             }
             if (z) {
                 GLES20.glDisable(3042);

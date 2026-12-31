@@ -1,5 +1,6 @@
 package org.wiertelusjey.wallpapers.n8.background;
 
+import org.wiertelusjey.wallpapers.DarkPass;
 import android.content.Context;
 import android.opengl.Matrix;
 import android.util.Log;
@@ -33,6 +34,7 @@ public abstract class BackgroundSystem implements GalaxyRenderLifeCycleListener 
     }
 
     public void draw(float[] fArr, float[] fArr2, float[] fArr3, float f, float f2, float f3) {
+        if (DarkPass.black) return; // Added: black edition, only the parts on it
         if (this.backgroundLockAlpha == 0.0f && this.backgroundHomeAlpha == 0.0f) {
             return;
         }

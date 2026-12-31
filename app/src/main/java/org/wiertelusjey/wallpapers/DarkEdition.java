@@ -20,6 +20,8 @@ final class DarkEdition {
     static final int AUTO = 0;
     static final int ALWAYS = 1;
     static final int OFF = 2;
+    /** Black background for the S8 to Note 9 animations, the rest is always dark. */
+    static final int BLACK = 3;
 
     private static final String FILE = "dark_mode";
 
@@ -56,6 +58,7 @@ final class DarkEdition {
             int b = in.read();
             if (b == '1') return ALWAYS;
             if (b == '2') return OFF;
+            if (b == '3') return BLACK;
             return AUTO;
         } catch (IOException e) {
             return AUTO;
@@ -66,7 +69,7 @@ final class DarkEdition {
         File file = new File(context.getFilesDir(), FILE);
         File tmp = new File(context.getFilesDir(), FILE + ".tmp");
         try (FileOutputStream out = new FileOutputStream(tmp)) {
-            out.write(mode == ALWAYS ? '1' : mode == OFF ? '2' : '0');
+            out.write('0' + mode);
             out.getFD().sync();
         } catch (IOException e) {
             return;
@@ -81,7 +84,7 @@ final class DarkEdition {
 
     static boolean isDark(Context context, Configuration config) {
         int m = mode(context);
-        if (m == ALWAYS) return true;
+        if (m == ALWAYS || m == BLACK) return true;
         if (m == OFF) return false;
         return (config.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     }

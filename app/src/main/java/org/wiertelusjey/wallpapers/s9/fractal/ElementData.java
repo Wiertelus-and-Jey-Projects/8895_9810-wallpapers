@@ -1,5 +1,6 @@
 package org.wiertelusjey.wallpapers.s9.fractal;
 
+import org.wiertelusjey.wallpapers.DarkPass;
 import android.content.Context;
 import android.graphics.Rect;
 
@@ -342,8 +343,10 @@ public class ElementData {
 
     public void drawElements() {
         this.mWorld.setIdentity();
-        drawBackgroundObject(this.mLockBgContainer, this.alphaLockBg);
-        drawBackgroundObject(this.mHomeBgContainer, this.alphaHomeBg);
+        if (!DarkPass.black) { // Added: black edition, only the parts on it
+            drawBackgroundObject(this.mLockBgContainer, this.alphaLockBg);
+            drawBackgroundObject(this.mHomeBgContainer, this.alphaHomeBg);
+        }
         if (this.mIsLoadingData) {
         }
         synchronized (this.mDrawLock) {

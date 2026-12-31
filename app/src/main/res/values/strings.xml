@@ -20,6 +20,7 @@
     <string name="dark_auto">Automatic (dark theme)</string>
     <string name="dark_always">Always</string>
     <string name="dark_off">Off</string>
+    <string name="dark_black">Black background (S8 to Note 9)</string>
     <string name="dark_edition">Dark edition</string>
     <string name="dark_edition_value">Dark edition: %1$s</string>
     <string name="dark_toggle">Dark edition</string>

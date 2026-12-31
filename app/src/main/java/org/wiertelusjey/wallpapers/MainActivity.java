@@ -197,7 +197,8 @@ public class MainActivity extends Activity {
     private void updateDarkButton(Button button) {
         int m = DarkEdition.mode(this);
         int label = m == DarkEdition.ALWAYS ? R.string.dark_always
-                : m == DarkEdition.OFF ? R.string.dark_off : R.string.dark_auto;
+                : m == DarkEdition.OFF ? R.string.dark_off
+                : m == DarkEdition.BLACK ? R.string.dark_black : R.string.dark_auto;
         button.setText(getString(R.string.dark_edition_value, getString(label)));
     }
 
@@ -206,6 +207,7 @@ public class MainActivity extends Activity {
             getString(R.string.dark_auto),
             getString(R.string.dark_always),
             getString(R.string.dark_off),
+            getString(R.string.dark_black),
         };
         int current = DarkEdition.mode(this);
         new AlertDialog.Builder(this)

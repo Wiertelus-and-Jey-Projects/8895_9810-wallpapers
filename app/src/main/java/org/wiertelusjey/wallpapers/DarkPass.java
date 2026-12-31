@@ -14,6 +14,8 @@ import java.nio.FloatBuffer;
 public final class DarkPass {
     /** Current fade amount (0 = normal, 1 = dark) for this wallpaper process. */
     public static volatile float amount = 0f;
+    /** Black edition: the S8 to Note 9 engines leave their background picture out. */
+    public static volatile boolean black;
 
     private static final String VERT =
             "attribute vec2 aPos;\n"
