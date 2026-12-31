@@ -248,16 +248,47 @@ abstract class LiveWallpaper extends WallpaperService {
             scene.touch(event);
         }
 
+        /**
+         * The system colours its icons and text after this. It must be the home
+         * screen look: the clouds of the Note 8 lock screen are bright, but on the
+         * home screen the clock stands on a dark sky.
+         */
         @Override
         public WallpaperColors onComputeColors() {
             if (Build.VERSION.SDK_INT < 27) return null;
-            try (InputStream in = getAssets().open(Catalog.thumb(picture()))) {
+            try (InputStream in = getAssets().open(Catalog.thumb(homePicture()))) {
                 Bitmap bitmap = BitmapFactory.decodeStream(in);
                 if (dark) bitmap = DarkEdition.apply(bitmap, strength);
-                return WallpaperColors.fromBitmap(bitmap);
+                WallpaperColors colors = WallpaperColors.fromBitmap(bitmap);
+                boolean brightTop = topLuminance(bitmap) > 0.45f;
+                if (Build.VERSION.SDK_INT < 31) {
+                    // No way to give the hint here, but without one the text is white.
+                    return brightTop ? colors : new WallpaperColors(
+                            colors.getPrimaryColor(), colors.getSecondaryColor(), colors.getTertiaryColor());
+                }
+                int hints = colors.getColorHints() & ~WallpaperColors.HINT_SUPPORTS_DARK_TEXT;
+                if (brightTop) hints |= WallpaperColors.HINT_SUPPORTS_DARK_TEXT;
+                return new WallpaperColors(colors.getPrimaryColor(), colors.getSecondaryColor(),
+                        colors.getTertiaryColor(), hints);
             } catch (IOException e) {
                 return null;
             }
+        }
+
+        private String homePicture() {
+            // The S10+ and Note 10+ show the same on both screens.
+            return picture().startsWith("s10_") || picture().startsWith("n10_")
+                    ? picture() : picture().replace("_lock_", "_home_");
+        }
+
+        /** Brightness behind the status bar. */
+        private float topLuminance(Bitmap bitmap) {
+            int height = Math.max(1, bitmap.getHeight() / 16);
+            float sum = 0;
+            for (int y = 0; y < height; y++) {
+                for (int x = 0; x < bitmap.getWidth(); x += 4) sum += Color.luminance(bitmap.getPixel(x, y));
+            }
+            return sum / (height * ((bitmap.getWidth() + 3) / 4));
         }
     }
 
