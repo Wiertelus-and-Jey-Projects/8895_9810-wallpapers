@@ -168,6 +168,12 @@ public abstract class S10Live extends LiveWallpaper {
                 if (mode == HOME || mode == LOCK) resumeSensor();
                 surface.requestRender();
             } else {
+                // When waking up the wallpaper is often hidden for a moment. The start
+                // animation has to run again then, or the picture would stay invisible.
+                if (mode == LOCK && alphaAnim != null && enterAnim != null && enterAnim.isRunning()) {
+                    mode = NONE;
+                    if (mix) mixReady = true; // the same picture, not the next one
+                }
                 stopTilt();
                 stopAnims();
                 surface.onPause();
