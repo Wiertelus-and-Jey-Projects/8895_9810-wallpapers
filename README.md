@@ -6,6 +6,7 @@ The original wallpapers of the Galaxy S8, S9, S10+, Note 8, Note 9 and Note 10+ 
 - 2 video ones from the Note 10+. They run on the lock screen and come to rest after unlocking
 - 90 pictures: lock screens, home screens and the extra ones, 2560x2560 or larger
 - Dark edition for all live wallpapers and stills (Automatic with dark theme, Always, or Off), and a black edition of the S8 to Note 9 animations: only shapes and particles on black
+- Always-on display mode for the S8, Note 8, S9 and Note 9 live wallpapers: slowly moving shapes and particles on pure black when the phone supports showing the lock screen wallpaper on AOD
 - Phones and tablets, upright and sideways (S10+ and Note 10+ turn 90° on wide screens)
 - Set as home screen, lock screen or both. On a phone, drag the picture to choose the visible part
 - No internet, no ads, no other libraries. The only permission is setting the wallpaper

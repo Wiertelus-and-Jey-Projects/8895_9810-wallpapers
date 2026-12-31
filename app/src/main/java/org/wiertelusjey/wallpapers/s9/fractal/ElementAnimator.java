@@ -133,10 +133,7 @@ public class ElementAnimator {
     }
 
     private void wakeLock(long j) {
-        if (j == 0) {
-            return;
-        }
-        this.mWakeLock.acquire(j);
+        // Changed: needs a permission, and the always-on display works without it.
     }
 
     public void changeMode(int i, boolean z) {

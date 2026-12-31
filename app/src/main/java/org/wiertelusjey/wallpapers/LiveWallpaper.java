@@ -3,6 +3,7 @@ package org.wiertelusjey.wallpapers;
 import android.app.KeyguardManager;
 import android.animation.ValueAnimator;
 import android.app.WallpaperColors;
+import android.app.WallpaperManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -14,12 +15,14 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.service.wallpaper.WallpaperService;
+import android.view.Display;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 
@@ -47,6 +50,17 @@ abstract class LiveWallpaper extends WallpaperService {
 
         /** Dark edition fade changed (0 = normal, 1 = dark). */
         default void darkChanged() {}
+
+        /** Enters or leaves always-on display mode. */
+        default void aod(boolean active) {}
+
+        /** Advances the slow always-on display movement (at most 1/sec). */
+        default void aodTick(int step) {}
+    }
+
+    /** Whether this wallpaper has an always-on display mode. */
+    boolean supportsAod() {
+        return false;
     }
 
     /** Called after the surface holder is ready. */
@@ -73,6 +87,7 @@ abstract class LiveWallpaper extends WallpaperService {
         private static final long DEMO_MILLIS = 4000;
         private static final long WATCH_MILLIS = 50;
         private static final long STAY_MILLIS = 2000;
+        private static final long AOD_TICK_MILLIS = 1000;
 
         private final Handler handler = new Handler(Looper.getMainLooper());
         private final Runnable demo = this::demoStep;
@@ -87,12 +102,50 @@ abstract class LiveWallpaper extends WallpaperService {
         private boolean deviceLocked;
         private boolean staysOnLockScreen;
         private final Runnable check = this::checkLeft;
+        private DisplayManager displayManager;
+        private int lastDisplayState = Display.STATE_UNKNOWN;
+        private boolean inAod;
+        private boolean leftAod;
+        private int aodStep;
+        private final Runnable aodTicker = new Runnable() {
+            @Override
+            public void run() {
+                if (!inAod) return;
+                int state = readDisplayState();
+                if (!isDozeState(state)) {
+                    onDisplayState(state);
+                    return;
+                }
+                scene.aodTick(++aodStep);
+                handler.postDelayed(this, AOD_TICK_MILLIS);
+            }
+        };
+        private final DisplayManager.DisplayListener displayListener = new DisplayManager.DisplayListener() {
+            @Override public void onDisplayAdded(int displayId) {}
+            @Override public void onDisplayRemoved(int displayId) {}
+
+            @Override
+            public void onDisplayChanged(int displayId) {
+                if (displayId != Display.DEFAULT_DISPLAY) return;
+                int state = readDisplayState();
+                if (state == lastDisplayState) return;
+                lastDisplayState = state;
+                onDisplayState(state);
+            }
+        };
         private final BroadcastReceiver screen = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) sleep();
-                else if (Intent.ACTION_USER_PRESENT.equals(intent.getAction())) unlock();
-                else follow();
+                if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                    int state = readDisplayState();
+                    if (isDozeState(state) && canUseAod()) enterAod();
+                    else sleep();
+                } else if (Intent.ACTION_USER_PRESENT.equals(intent.getAction())) {
+                    unlock();
+                } else {
+                    if (readDisplayState() == Display.STATE_ON) exitAod();
+                    if (!inAod) follow();
+                }
             }
         };
 
@@ -111,6 +164,11 @@ abstract class LiveWallpaper extends WallpaperService {
                 filter.addAction(Intent.ACTION_SCREEN_ON);
                 filter.addAction(Intent.ACTION_USER_PRESENT);
                 registerReceiver(screen, filter);
+                displayManager = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
+                if (displayManager != null) {
+                    lastDisplayState = readDisplayState();
+                    displayManager.registerDisplayListener(displayListener, handler);
+                }
             }
         }
 
@@ -128,9 +186,11 @@ abstract class LiveWallpaper extends WallpaperService {
 
         @Override
         public void onDestroy() {
+            inAod = false;
             handler.removeCallbacksAndMessages(null);
             if (currentEngine == this) currentEngine = null;
             if (darkFade != null) darkFade.cancel();
+            if (displayManager != null) displayManager.unregisterDisplayListener(displayListener);
             if (!isPreview()) unregisterReceiver(screen);
             super.onDestroy();
             scene.destroy();
@@ -139,13 +199,82 @@ abstract class LiveWallpaper extends WallpaperService {
         @Override
         public void onVisibilityChanged(boolean visible) {
             super.onVisibilityChanged(visible);
-            if (visible) syncDark(false);
-            scene.visible(visible);
+            if (visible) {
+                if (readDisplayState() == Display.STATE_ON) exitAod();
+                if (inAod) return;
+                syncDark(false);
+                scene.visible(true);
+                handler.removeCallbacks(demo);
+                handler.removeCallbacks(watch);
+                if (isPreview()) demoStep();
+                else follow();
+                return;
+            }
             handler.removeCallbacks(demo);
             handler.removeCallbacks(watch);
-            if (!visible) return;
-            if (isPreview()) demoStep();
-            else follow();
+            // Keep the GL surface alive while AOD is active, even if the system reports hidden.
+            if (inAod) return;
+            if (canUseAod() && isDozeState(readDisplayState())) {
+                enterAod();
+                return;
+            }
+            scene.visible(false);
+        }
+
+        private boolean canUseAod() {
+            if (isPreview() || !supportsAod() || !AodSetting.isEnabled(LiveWallpaper.this)) return false;
+            if (Build.VERSION.SDK_INT >= 34 && (getWallpaperFlags() & WallpaperManager.FLAG_LOCK) == 0) return false;
+            return true;
+        }
+
+        private int readDisplayState() {
+            if (displayManager == null) return Display.STATE_UNKNOWN;
+            Display display = displayManager.getDisplay(Display.DEFAULT_DISPLAY);
+            return display != null ? display.getState() : Display.STATE_UNKNOWN;
+        }
+
+        private boolean isDozeState(int state) {
+            return state == Display.STATE_DOZE || state == Display.STATE_DOZE_SUSPEND;
+        }
+
+        private void onDisplayState(int state) {
+            if (isDozeState(state)) {
+                if (canUseAod()) enterAod();
+            } else if (inAod) {
+                exitAod();
+                if (state == Display.STATE_OFF) sleep();
+                else follow();
+            }
+        }
+
+        private void enterAod() {
+            if (inAod) return;
+            inAod = true;
+            unlocking = false;
+            deviceLocked = getSystemService(KeyguardManager.class).isDeviceSecure();
+            aodStep = 0;
+            handler.removeCallbacks(check);
+            handler.removeCallbacks(watch);
+            handler.removeCallbacks(aodTicker);
+            if (darkFade != null) darkFade.cancel();
+            DarkPass.black = true;
+            DarkPass.amount = 0f;
+            scene.aod(true);
+            handler.postDelayed(aodTicker, AOD_TICK_MILLIS);
+        }
+
+        /** Back to the normal look, the caller says which one. */
+        private void exitAod() {
+            if (!inAod) return;
+            inAod = false;
+            leftAod = true;
+            handler.removeCallbacks(aodTicker);
+            DarkPass.black = isBlack();
+            dark = !DarkPass.black && DarkEdition.isDark(LiveWallpaper.this);
+            DarkPass.amount = dark ? strength : 0f;
+            scene.aod(false);
+            scene.visible(isVisible());
+            scene.darkChanged();
         }
 
         private boolean isBlack() {
@@ -179,6 +308,11 @@ abstract class LiveWallpaper extends WallpaperService {
         /** Shows what fits: nothing, the lock screen or the home screen look. */
         private void follow() {
             handler.removeCallbacks(watch);
+            int state = readDisplayState();
+            if (!unlocking && isDozeState(state) && canUseAod()) {
+                enterAod();
+                return;
+            }
             if (!getSystemService(PowerManager.class).isInteractive()) {
                 sleep();
             } else if (!unlocking && getSystemService(KeyguardManager.class).isKeyguardLocked()) {
@@ -187,11 +321,14 @@ abstract class LiveWallpaper extends WallpaperService {
                     handler.postDelayed(check, STAY_MILLIS);
                     return;
                 }
+                if (leftAod) scene.black(); // so the start animation runs again
+                leftAod = false;
                 scene.lock();
                 // For systems without the early command below. The unlock
                 // broadcast comes when the home screen is already there.
                 if (isVisible()) handler.postDelayed(watch, WATCH_MILLIS);
             } else {
+                leftAod = false;
                 scene.home();
             }
         }
@@ -217,6 +354,7 @@ abstract class LiveWallpaper extends WallpaperService {
 
         private void sleep() {
             unlocking = false;
+            leftAod = false;
             // So a finger on the dark screen counts too: it wakes up with the lock open.
             deviceLocked = getSystemService(KeyguardManager.class).isDeviceSecure();
             handler.removeCallbacks(check);
@@ -225,6 +363,8 @@ abstract class LiveWallpaper extends WallpaperService {
         }
 
         private void unlock() {
+            exitAod();
+            leftAod = false;
             unlocking = true;
             handler.removeCallbacks(watch);
             scene.home();

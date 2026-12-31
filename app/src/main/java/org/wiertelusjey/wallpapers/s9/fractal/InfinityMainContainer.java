@@ -28,6 +28,7 @@ public class InfinityMainContainer implements IWbglContainer {
     private boolean mHomeSensorEnabled;
     private boolean mInitialized;
     private boolean mIsPreview;
+    private boolean mAod;
     private boolean mIsVisible;
     private KeyguardManager mKeyguardManager;
     private int mLockBgResId;
@@ -227,6 +228,26 @@ public class InfinityMainContainer implements IWbglContainer {
         }
     }
 
+    /** Added: no sensors on the always-on display. */
+    public void setAod(boolean active) {
+        this.mAod = active;
+        setAodStep(0);
+        updateSensors();
+    }
+
+    /** Added: a little movement once per second. */
+    public void setAodStep(int step) {
+        // The display may be too sleepy to finish the start animation.
+        if (step == 6 && this.mElementAnimator != null) this.mElementAnimator.endAllAnimations();
+        if (this.mElementData != null) this.mElementData.aodStep = step;
+        this.mSurfaceView.requestRender();
+    }
+
+    /** Added */
+    public void resetProperties() {
+        if (this.mElementData != null) this.mElementData.resetProperties();
+    }
+
     public void wakeAod() {
         if (this.mElementData == null || this.mElementAnimator.getCurrentAnimationType() != 0) {
             return;
@@ -282,7 +303,7 @@ public class InfinityMainContainer implements IWbglContainer {
     }
 
     public boolean isSensorEnabled() {
-        if (!this.mIsVisible) {
+        if (!this.mIsVisible || this.mAod) {
             return false;
         }
         int i = this.mMode;

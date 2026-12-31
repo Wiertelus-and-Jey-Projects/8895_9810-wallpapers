@@ -85,14 +85,26 @@ public class MainActivity extends Activity {
         list.setSelector(android.R.color.transparent);
         list.setItemsCanFocus(true);
         list.setClipToPadding(false);
+        LinearLayout headerBar = new LinearLayout(this);
+        headerBar.setOrientation(LinearLayout.HORIZONTAL);
+        headerBar.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        headerBar.setPadding(dp(8), dp(8), dp(8), 0);
+
+        Button aodButton = new Button(this, null, android.R.attr.borderlessButtonStyle);
+        aodButton.setAllCaps(false);
+        aodButton.setTextColor(0xFF8AB4F8);
+        updateAodButton(aodButton);
+        aodButton.setOnClickListener(v -> chooseAod(aodButton));
+        headerBar.addView(aodButton);
+
         Button darkButton = new Button(this, null, android.R.attr.borderlessButtonStyle);
         darkButton.setAllCaps(false);
         darkButton.setTextColor(0xFF8AB4F8);
-        darkButton.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        darkButton.setPadding(dp(8), dp(8), dp(8), 0);
         updateDarkButton(darkButton);
         darkButton.setOnClickListener(v -> chooseDark(darkButton));
-        list.addHeaderView(darkButton, null, false);
+        headerBar.addView(darkButton);
+
+        list.addHeaderView(headerBar, null, false);
         list.setAdapter(adapter);
         // Pictures may pass below the gesture bar, but not behind the clock.
         FrameLayout root = new FrameLayout(this);
@@ -200,6 +212,24 @@ public class MainActivity extends Activity {
                     Packs.delete(this, phone.id);
                     adapter.notifyDataSetChanged();
                 })
+                .show();
+    }
+
+    private void updateAodButton(Button button) {
+        boolean on = AodSetting.isEnabled(this);
+        button.setText(getString(R.string.aod_value, getString(on ? R.string.aod_on : R.string.aod_off)));
+    }
+
+    private void chooseAod(Button button) {
+        boolean on = AodSetting.isEnabled(this);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.aod_title)
+                .setMessage(R.string.aod_note)
+                .setPositiveButton(on ? R.string.aod_turn_off : R.string.aod_turn_on, (d, w) -> {
+                    AodSetting.setEnabled(this, !on);
+                    updateAodButton(button);
+                })
+                .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }
 

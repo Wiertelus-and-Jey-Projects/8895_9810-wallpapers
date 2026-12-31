@@ -34,6 +34,7 @@ public class ElementData {
     public float lockShapeAlpha;
     public float lockShapeFadeInZ;
     public float lockShapeScale;
+    public volatile int aodStep; // Added: seconds on the always-on display
     private float[] mAodAlphas;
     private LineShape[] mAodShapes;
     private float mBaseScale;
@@ -188,7 +189,10 @@ public class ElementData {
             if (this.mLockWorld != null && this.mLockShape != null) {
                 float f = this.mBaseScale * this.lockShapeScale;
                 this.mLockWorld.setIdentity();
-                this.mLockWorld.rotate(this.lockRotateY, 0.0f, 1.0f, 0.0f);
+                float step = this.aodStep;
+                // Not pixels here: 1 is half of the screen.
+                this.mLockWorld.translate((float) Math.sin(step * 0.01) * 0.008f, (float) Math.sin(step * 0.008) * 0.008f, 0.0f);
+                this.mLockWorld.rotate(this.lockRotateY + (float) Math.sin(step * 0.015) * 6.0f, 0.0f, 1.0f, 0.0f);
                 this.mLockWorld.rotate(this.lockRotateZ, 0.0f, 0.0f, 1.0f);
                 this.mLockWorld.scale(f, f, f);
                 this.mLockShape.setWithBlending(z);
