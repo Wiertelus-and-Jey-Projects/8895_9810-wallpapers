@@ -32,6 +32,12 @@ public abstract class TangramSystem {
     protected float gyroMultiple = 1.3f;
     protected float speedAcc = 10.0f;
     protected float overallAlpha = 0.0f;
+    /**
+     * Added: 0 on a phone, 1 on a wide tablet. The parts leave a narrow screen at
+     * once when unlocking, but would fly all the way across a wide one. There they
+     * mostly fade.
+     */
+    public float wide = 0.0f;
     protected float overallScale = 1.0f;
     protected float showingProgress = 0.0f;
     protected float hideingProgress = 0.0f;
@@ -422,8 +428,10 @@ public abstract class TangramSystem {
                 float pivotPoint = data.pivotX;
                 float targetDegree = (1.0f - data.showingProgress) * data.rotateY;
                 this.datas.get(i2).plusMoveX = this.plusXDirectionForInitAnimation * this.plusXDistanceForInitAnimation * (1.0f - data.showingProgress);
-                float movementX = data.currentPosition + data.plusMoveX + (data.plusHideMoveX * this.hideingProgress);
-                float movementY = data.plusHideMoveY * this.hideingProgress;
+                float hideMove = this.hideingProgress * (1.0f - 0.85f * this.wide);
+                float movementX = data.currentPosition + data.plusMoveX + (data.plusHideMoveX * hideMove);
+                float movementY = data.plusHideMoveY * hideMove;
+                float hideScale = 1.0f + (this.overallScale - 1.0f) * (1.0f - 0.65f * this.wide);
                 float alpha = data.showingProgress * this.overallAlpha;
                 Matrix.setIdentityM(viewMatrix, 0);
                 Matrix.translateM(viewMatrix, 0, 0.0f, 0.0f, -6.0f);
@@ -432,7 +440,7 @@ public abstract class TangramSystem {
                 Matrix.rotateM(viewMatrix, 0, targetDegree, 0.0f, 1.0f, 0.0f);
                 Matrix.translateM(viewMatrix, 0, -pivotPoint, 0.0f, 0.0f);
                 Matrix.multiplyMM(modelViewProjectionMatrix, 0, projectionMatrix, 0, viewMatrix, 0);
-                Matrix.scaleM(modelViewProjectionMatrix, 0, this.overallScale, this.overallScale, 1.0f);
+                Matrix.scaleM(modelViewProjectionMatrix, 0, hideScale, hideScale, 1.0f);
                 Matrix.translateM(modelViewProjectionMatrix, 0, translationX, translationY, 0.0f);
                 this.textureProgram.useProgram();
                 this.textureProgram.setUniforms(modelViewProjectionMatrix, this.textureMap, movementX, movementY, alpha);
