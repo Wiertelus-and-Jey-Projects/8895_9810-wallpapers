@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
+    <uses-feature android:name="android.hardware.sensor.gyroscope" android:required="false" />
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -22,5 +24,150 @@
         <activity
             android:name=".PreviewActivity"
             android:exported="false" />
+
+        <!-- Animated. An own process each, because the S8 animation has only one clock per process. -->
+        <service
+            android:name=".S8Live$Black"
+            android:exported="true"
+            android:label="S8 Black"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s8_live_black">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s8_live_black" />
+        </service>
+        <service
+            android:name=".S8Live$Blue"
+            android:exported="true"
+            android:label="S8 Blue"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s8_live_blue">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s8_live_blue" />
+        </service>
+        <service
+            android:name=".S8Live$Gold"
+            android:exported="true"
+            android:label="S8 Gold"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s8_live_gold">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s8_live_gold" />
+        </service>
+        <service
+            android:name=".S8Live$Orchid"
+            android:exported="true"
+            android:label="S8 Orchid"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s8_live_orchid">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s8_live_orchid" />
+        </service>
+        <service
+            android:name=".S8Live$Pink"
+            android:exported="true"
+            android:label="S8 Pink"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s8_live_pink">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s8_live_pink" />
+        </service>
+        <service
+            android:name=".S8Live$Silver"
+            android:exported="true"
+            android:label="S8 Silver"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s8_live_silver">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s8_live_silver" />
+        </service>
+        <service
+            android:name=".S9Live$Violet"
+            android:exported="true"
+            android:label="S9 Violet"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s9_live_violet">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s9_live_violet" />
+        </service>
+        <service
+            android:name=".S9Live$Blue"
+            android:exported="true"
+            android:label="S9 Blue"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s9_live_blue">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s9_live_blue" />
+        </service>
+        <service
+            android:name=".S9Live$Gold"
+            android:exported="true"
+            android:label="S9 Gold"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s9_live_gold">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s9_live_gold" />
+        </service>
+        <service
+            android:name=".S9Live$Grey"
+            android:exported="true"
+            android:label="S9 Grey"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s9_live_grey">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s9_live_grey" />
+        </service>
+        <service
+            android:name=".S9Live$Purple"
+            android:exported="true"
+            android:label="S9 Purple"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s9_live_purple">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s9_live_purple" />
+        </service>
     </application>
 </manifest>

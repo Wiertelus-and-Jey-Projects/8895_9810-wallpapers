@@ -8,4 +8,5 @@
     <string name="done">Wallpaper set</string>
     <string name="failed">Could not set the wallpaper: %1$s</string>
     <string name="blocked">This device does not allow changing the wallpaper</string>
+    <string name="no_live">This device has no animated wallpapers</string>
 </resources>

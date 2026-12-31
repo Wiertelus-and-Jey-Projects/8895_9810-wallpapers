@@ -1,6 +1,9 @@
 package org.wiertelusjey.wallpapers;
 
 import android.app.Activity;
+import android.app.WallpaperManager;
+import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -17,6 +20,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -80,6 +84,25 @@ public class MainActivity extends Activity {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
+    private void open(String name) {
+        ComponentName live = Catalog.live(this, name);
+        if (live == null) {
+            startActivity(new Intent(this, PreviewActivity.class).putExtra(PreviewActivity.NAME, name));
+            return;
+        }
+        // Only the system may set a live wallpaper; it shows its own preview.
+        try {
+            startActivity(new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+                    .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, live));
+        } catch (ActivityNotFoundException e) {
+            try {
+                startActivity(new Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER));
+            } catch (ActivityNotFoundException none) {
+                Toast.makeText(this, R.string.no_live, Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
     private void load(ImageView view, String name) {
         view.setTag(name);
         Bitmap ready = thumbs.get(name);
@@ -128,8 +151,7 @@ public class MainActivity extends Activity {
                 String name = names[c];
                 cell.setVisibility(View.VISIBLE);
                 cell.setContentDescription(name.replace('_', ' '));
-                cell.setOnClickListener(v -> startActivity(
-                        new Intent(MainActivity.this, PreviewActivity.class).putExtra(PreviewActivity.NAME, name)));
+                cell.setOnClickListener(v -> open(name));
                 load(cell, name);
             }
             return line;
