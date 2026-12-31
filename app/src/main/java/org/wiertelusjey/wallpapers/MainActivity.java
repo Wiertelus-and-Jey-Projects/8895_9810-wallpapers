@@ -37,15 +37,24 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /** The grid. It has as many columns as fit, from a small phone to a tablet. */
 public class MainActivity extends Activity {
     private static final int CELL_DP = 170;
     private static final int MAX_COLUMNS = 6; // no section has more pictures
 
-    private final ExecutorService loader = Executors.newFixedThreadPool(2);
-    private final LruCache<String, Bitmap> thumbs = new LruCache<>(48);
+    /** Newest first: what is on the screen now, before what was scrolled past. */
+    private final ExecutorService loader = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS,
+            new LinkedBlockingDeque<Runnable>() {
+                @Override
+                public boolean offer(Runnable task) {
+                    return offerFirst(task);
+                }
+            });
+    private final LruCache<String, Bitmap> thumbs = new LruCache<>(64);
     /** A Phone, a String for a section, or a String[] for one row of pictures. */
     private final List<Object> rows = new ArrayList<>();
     private int columns;
@@ -255,6 +264,7 @@ public class MainActivity extends Activity {
         view.setImageBitmap(ready);
         if (ready != null) return;
         loader.execute(() -> {
+            if (!name.equals(view.getTag())) return; // scrolled away
             try (InputStream in = getAssets().open(Catalog.thumb(name))) {
                 Bitmap bitmap = BitmapFactory.decodeStream(in);
                 runOnUiThread(() -> {

@@ -25,6 +25,8 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -75,13 +77,18 @@ public final class Packs {
         return name.substring(0, name.indexOf('_'));
     }
 
+    private static final Map<String, Boolean> bundled = new ConcurrentHashMap<>();
+
     static boolean bundled(Context context, String id) {
-        try {
-            String[] files = context.getAssets().list("bundled/" + id);
-            return files != null && files.length > 0;
-        } catch (IOException e) {
-            return false;
-        }
+        // Asked for every row of the list, and listing assets is slow.
+        return bundled.computeIfAbsent(id, pack -> {
+            try {
+                String[] files = context.getAssets().list("bundled/" + pack);
+                return files != null && files.length > 0;
+            } catch (IOException e) {
+                return false;
+            }
+        });
     }
 
     static boolean ready(Context context, String id) {
