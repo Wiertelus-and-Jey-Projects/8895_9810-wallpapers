@@ -7,8 +7,8 @@ android {
         applicationId 'org.wiertelusjey.wallpapers'
         minSdk 26
         targetSdk 36
-        versionCode 7
-        versionName '2.2'
+        versionCode 8
+        versionName '2.3'
     }
     buildFeatures { buildConfig true }
     // full: all pictures inside. small: loads them from PACKS_URL, see tools/packs.py.
