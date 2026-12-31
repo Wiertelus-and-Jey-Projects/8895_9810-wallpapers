@@ -51,6 +51,7 @@ final class Catalog {
             new Section("Lock screen", "n9_lock_", "black", "blue", "brown", "purple", "silver"),
             new Section("Home screen", "n9_home_", "black", "blue", "brown", "purple", "silver")),
         new Phone("s10", "Galaxy S10+",
+            new Section("Animated", "s10_live_", "coral", "purple", "green", "blue", "orange", "yellow", "mix"),
             new Section("Lock and home screen", "s10_lock_", "coral", "purple", "green", "blue", "orange", "yellow"),
             new Section("More colours", "s10_more_", "white", "black", "green", "blue", "pink", "yellow"),
             new Section("Extra", "s10_extra_", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10")),
@@ -61,6 +62,7 @@ final class Catalog {
     };
 
     static String thumb(String name) {
+        if ("s10_live_mix".equals(name)) return "thumb/s10_extra_1.webp";
         return "thumb/" + (name.startsWith("n10_") ? name : name.replace("_live_", "_lock_")) + ".webp";
     }
 

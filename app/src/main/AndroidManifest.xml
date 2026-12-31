@@ -300,6 +300,97 @@
                 android:resource="@xml/n10_live_silver" />
         </service>
         <service
+            android:name=".S10Live$Coral"
+            android:exported="true"
+            android:label="S10+ Coral"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s10_live_coral">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s10_live_coral" />
+        </service>
+        <service
+            android:name=".S10Live$Purple"
+            android:exported="true"
+            android:label="S10+ Purple"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s10_live_purple">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s10_live_purple" />
+        </service>
+        <service
+            android:name=".S10Live$Green"
+            android:exported="true"
+            android:label="S10+ Green"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s10_live_green">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s10_live_green" />
+        </service>
+        <service
+            android:name=".S10Live$Blue"
+            android:exported="true"
+            android:label="S10+ Blue"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s10_live_blue">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s10_live_blue" />
+        </service>
+        <service
+            android:name=".S10Live$Orange"
+            android:exported="true"
+            android:label="S10+ Orange"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s10_live_orange">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s10_live_orange" />
+        </service>
+        <service
+            android:name=".S10Live$Yellow"
+            android:exported="true"
+            android:label="S10+ Yellow"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s10_live_yellow">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s10_live_yellow" />
+        </service>
+        <service
+            android:name=".S10Live$Mix"
+            android:exported="true"
+            android:label="S10+ Mix"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s10_live_mix">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s10_live_mix" />
+        </service>
+        <service
             android:name=".N10Live$Black"
             android:exported="true"
             android:label="Note 10+ Black"
