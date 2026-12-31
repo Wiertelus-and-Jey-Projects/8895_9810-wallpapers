@@ -7,8 +7,8 @@ android {
         applicationId 'org.wiertelusjey.wallpapers'
         minSdk 26
         targetSdk 36
-        versionCode 3
-        versionName '1.2'
+        versionCode 4
+        versionName '1.3'
     }
     // The key is in the repo, so an APK built on any computer updates the others.
     signingConfigs {

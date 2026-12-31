@@ -180,7 +180,9 @@ public class GalaxyRenderer extends GalaxyGyroRenderer implements GalaxyRenderer
     }
 
     private void drawTriangle() {
-        float scale = this.scaleTriangle * this.checkScale * this.trangleScale * this.mobileKeyboardScale;
+        // Added: on wide screens the stripes grow like the particles, or they would end in the middle.
+        float landScale = Math.max(1.0f, 1.0f + (0.6f * ((this.mRatio / 0.48648f) - 1.0f)));
+        float scale = this.scaleTriangle * this.checkScale * this.trangleScale * this.mobileKeyboardScale * landScale;
         this.tangramSystem.draw(this.viewProjectionMatrix, this.viewMatrix, this.projectionMatrix, scale, this.trangleTranslationX, this.trangleTranslationY);
     }
 
