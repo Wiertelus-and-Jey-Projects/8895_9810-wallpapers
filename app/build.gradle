@@ -1,0 +1,34 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'org.wiertelusjey.wallpapers'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'org.wiertelusjey.wallpapers'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+    // The key is in the repo, so an APK built on any computer updates the others.
+    signingConfigs {
+        shared {
+            storeFile file('shared.keystore')
+            storePassword 'android'
+            keyAlias 'shared'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.shared }
+        release {
+            signingConfig signingConfigs.shared
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">S8 + S9 Wallpapers</string>
+    <string name="home">Home</string>
+    <string name="lock">Lock</string>
+    <string name="both">Both</string>
+    <string name="setting">Setting wallpaper…</string>
+    <string name="done">Wallpaper set</string>
+    <string name="failed">Could not set the wallpaper: %1$s</string>
+    <string name="blocked">This device does not allow changing the wallpaper</string>
+</resources>
