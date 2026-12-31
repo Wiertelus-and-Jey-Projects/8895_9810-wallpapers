@@ -152,8 +152,12 @@ public final class DarkPass {
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_NEAREST);
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
-        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, width, height, 0,
-                GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null);
+        // The S8 and Note 8 surfaces have no alpha, and GL refuses to copy such
+        // a picture into a texture that has.
+        GLES20.glGetIntegerv(GLES20.GL_ALPHA_BITS, tmp, 0);
+        int format = tmp[0] > 0 ? GLES20.GL_RGBA : GLES20.GL_RGB;
+        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, format, width, height, 0,
+                format, GLES20.GL_UNSIGNED_BYTE, null);
         texW = width;
         texH = height;
     }
