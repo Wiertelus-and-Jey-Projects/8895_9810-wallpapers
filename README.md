@@ -2,10 +2,11 @@
 
 The original wallpapers of the Galaxy S8, S9, S10+, Note 8, Note 9 and Note 10+ in one Android app.
 
-- 20 animated ones with Samsung's own animation: S8 (6), Note 8 (4), S9 (5), Note 9 (5). They change between lock and home screen when unlocking and follow the movement of the device
+- 27 animated ones with Samsung's own animation: S8 (6), Note 8 (4), S9 (5), Note 9 (5), S10+ (7, including Mix). They change between lock and home screen when unlocking and follow the movement of the device
 - 2 video ones from the Note 10+. They run on the lock screen and come to rest after unlocking
 - 90 pictures: lock screens, home screens and the extra ones, 2560x2560 or larger
-- Phones and tablets, upright and sideways
+- Dark edition for all live wallpapers and stills (Automatic with dark theme, Always, or Off)
+- Phones and tablets, upright and sideways (S10+ and Note 10+ turn 90° on wide screens)
 - Set as home screen, lock screen or both. On a phone, drag the picture to choose the visible part
 - No internet, no ads, no other libraries. The only permission is setting the wallpaper
 - Android 8.0 and newer
@@ -65,7 +66,9 @@ qemu-aarch64-static -L root -E LD_LIBRARY_PATH=/system/lib64 qmg in.qmg out.rgba
 
 The Note 8 code is not in the APK but in `oat/arm64/SystemUI.vdex`. `vdexExtractor` gets it out, and `tools/cdex.py` turns its compact dex files into normal ones for jadx.
 
-The Note 10+ ones are videos, 15 seconds forward and the same backward. `N10Live.java` plays them. The silver one was made smaller with `tools/video.py`; the black one is the original file, because it did not get smaller.
+The S10+ animated ones (`S10Live.java`) reproduce Samsung's `TiltColorController` effect: enter animation (hue, saturation, scale, alpha) on wake to the lock screen and gyroscope-driven hue shift and pan. Mix cycles through `s10_extra_1..10` on each wake.
+
+The Note 10+ ones are videos, 15 seconds forward and the same backward. `N10Live.java` plays them through a `SurfaceTexture` so they can turn 90° on wide screens and apply the dark edition shader. The silver one was made smaller with `tools/video.py`; the black one is the original file, because it did not get smaller.
 
 ## Adding a picture
 
