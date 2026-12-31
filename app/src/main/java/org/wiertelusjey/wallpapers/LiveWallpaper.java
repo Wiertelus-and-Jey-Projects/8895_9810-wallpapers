@@ -8,6 +8,10 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -69,13 +73,20 @@ abstract class LiveWallpaper extends WallpaperService {
         public void onCreate(SurfaceHolder holder) {
             super.onCreate(holder);
             setTouchEventsEnabled(true);
-            scene = createScene(holder);
+            // After "remove" or on a restored phone the pack can be missing.
+            scene = Packs.ready(LiveWallpaper.this, Packs.idOf(picture())) ? createScene(holder) : new Still(holder);
             if (!isPreview()) {
                 IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
                 filter.addAction(Intent.ACTION_SCREEN_ON);
                 filter.addAction(Intent.ACTION_USER_PRESENT);
                 registerReceiver(screen, filter);
             }
+        }
+
+        @Override
+        public void onSurfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+            super.onSurfaceChanged(holder, format, width, height);
+            if (scene instanceof Still) ((Still) scene).draw();
         }
 
         @Override
@@ -161,5 +172,36 @@ abstract class LiveWallpaper extends WallpaperService {
                 return null;
             }
         }
+    }
+
+    /** The small preview picture, for when the pack is not there. */
+    private final class Still implements Scene {
+        private final SurfaceHolder holder;
+
+        Still(SurfaceHolder holder) {
+            this.holder = holder;
+        }
+
+        void draw() {
+            Canvas canvas = holder.lockCanvas();
+            if (canvas == null) return;
+            try (InputStream in = getAssets().open(Catalog.thumb(picture()))) {
+                Bitmap bitmap = BitmapFactory.decodeStream(in);
+                int size = Math.max(canvas.getWidth(), canvas.getHeight());
+                int left = (canvas.getWidth() - size) / 2, top = (canvas.getHeight() - size) / 2;
+                canvas.drawBitmap(bitmap, null, new Rect(left, top, left + size, top + size), new Paint(Paint.FILTER_BITMAP_FLAG));
+            } catch (IOException e) {
+                canvas.drawColor(Color.BLACK);
+            } finally {
+                holder.unlockCanvasAndPost(canvas);
+            }
+        }
+
+        @Override public void visible(boolean visible) {}
+        @Override public void black() {}
+        @Override public void lock() {}
+        @Override public void home() {}
+        @Override public void touch(MotionEvent event) {}
+        @Override public void destroy() {}
     }
 }

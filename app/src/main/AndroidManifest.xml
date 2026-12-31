@@ -169,5 +169,122 @@
                 android:name="android.service.wallpaper"
                 android:resource="@xml/s9_live_purple" />
         </service>
+        <service
+            android:name=".N8Live$Black"
+            android:exported="true"
+            android:label="Note 8 Black"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n8_live_black">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n8_live_black" />
+        </service>
+        <service
+            android:name=".N8Live$Blue"
+            android:exported="true"
+            android:label="Note 8 Blue"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n8_live_blue">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n8_live_blue" />
+        </service>
+        <service
+            android:name=".N8Live$Gold"
+            android:exported="true"
+            android:label="Note 8 Gold"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n8_live_gold">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n8_live_gold" />
+        </service>
+        <service
+            android:name=".N8Live$Orchid"
+            android:exported="true"
+            android:label="Note 8 Orchid"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n8_live_orchid">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n8_live_orchid" />
+        </service>
+        <service
+            android:name=".N9Live$Black"
+            android:exported="true"
+            android:label="Note 9 Black"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n9_live_black">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n9_live_black" />
+        </service>
+        <service
+            android:name=".N9Live$Blue"
+            android:exported="true"
+            android:label="Note 9 Blue"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n9_live_blue">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n9_live_blue" />
+        </service>
+        <service
+            android:name=".N9Live$Brown"
+            android:exported="true"
+            android:label="Note 9 Brown"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n9_live_brown">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n9_live_brown" />
+        </service>
+        <service
+            android:name=".N9Live$Purple"
+            android:exported="true"
+            android:label="Note 9 Purple"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n9_live_purple">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n9_live_purple" />
+        </service>
+        <service
+            android:name=".N9Live$Silver"
+            android:exported="true"
+            android:label="Note 9 Silver"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n9_live_silver">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n9_live_silver" />
+        </service>
     </application>
 </manifest>

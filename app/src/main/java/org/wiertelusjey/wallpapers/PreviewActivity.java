@@ -118,7 +118,7 @@ public class PreviewActivity extends Activity {
         BitmapFactory.Options options = new BitmapFactory.Options();
         try {
             options.inJustDecodeBounds = true;
-            try (InputStream in = getAssets().open(Catalog.full(name))) {
+            try (InputStream in = Packs.picture(this, name)) {
                 BitmapFactory.decodeStream(in, null, options);
             }
             int full = options.outWidth;
@@ -126,7 +126,7 @@ public class PreviewActivity extends Activity {
             // Not more pixels than the screen has: a full picture needs 35 MB.
             options.inSampleSize = Math.max(1, full / longSide);
             Bitmap loaded;
-            try (InputStream in = getAssets().open(Catalog.full(name))) {
+            try (InputStream in = Packs.picture(this, name)) {
                 loaded = BitmapFactory.decodeStream(in, null, options);
             }
             runOnUiThread(() -> {
@@ -190,7 +190,7 @@ public class PreviewActivity extends Activity {
         // Takes a second or two for the large ones.
         new Thread(() -> {
             String message;
-            try (InputStream in = getAssets().open(Catalog.full(name))) {
+            try (InputStream in = Packs.picture(this, name)) {
                 manager.setStream(in, part, true, which);
                 message = getString(R.string.done);
             } catch (IOException | RuntimeException e) {

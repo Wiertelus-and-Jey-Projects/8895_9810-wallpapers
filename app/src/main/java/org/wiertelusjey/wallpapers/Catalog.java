@@ -5,7 +5,7 @@ import android.content.Context;
 
 import java.util.Locale;
 
-/** All pictures. A name is the file in assets/full and assets/thumb. */
+/** All pictures. A name is the file in the packs and in assets/thumb. */
 final class Catalog {
     static final class Section {
         final String title;
@@ -18,22 +18,39 @@ final class Catalog {
         }
     }
 
-    static final Section[] SECTIONS = {
-        new Section("S8 · Animated", "s8_live_", "black", "blue", "gold", "orchid", "pink", "silver"),
-        new Section("S9 · Animated", "s9_live_", "violet", "blue", "gold", "grey", "purple"),
-        new Section("S8 · Lock screen", "s8_lock_", "black", "blue", "gold", "orchid", "pink", "silver"),
-        new Section("S8 · Home screen", "s8_home_", "black", "blue", "gold", "orchid", "pink", "silver"),
-        new Section("S8 · Dunes", "s8_dune_", "blue", "violet", "grey", "sky", "gold", "red"),
-        new Section("S8 · DeX", "s8_dex_", "1", "2", "3", "4"),
-        new Section("S9 · Lock screen", "s9_lock_", "violet", "blue", "gold", "grey", "purple"),
-        new Section("S9 · Home screen", "s9_home_", "violet", "blue", "gold", "grey", "purple"),
-        new Section("S9 · Extra", "s9_extra_", "dandelion", "black", "blue", "lilac", "grey"),
-        new Section("S9 · DeX", "s9_dex_", "1", "2", "3", "4"),
-    };
+    static final class Phone {
+        final String id;
+        final String title;
+        final Section[] sections;
 
-    static String full(String name) {
-        return "full/" + name + ".webp";
+        Phone(String id, String title, Section... sections) {
+            this.id = id;
+            this.title = title;
+            this.sections = sections;
+        }
     }
+
+    static final Phone[] PHONES = {
+        new Phone("s8", "Galaxy S8",
+            new Section("Animated", "s8_live_", "black", "blue", "gold", "orchid", "pink", "silver"),
+            new Section("Lock screen", "s8_lock_", "black", "blue", "gold", "orchid", "pink", "silver"),
+            new Section("Home screen", "s8_home_", "black", "blue", "gold", "orchid", "pink", "silver"),
+            new Section("Dunes", "s8_dune_", "blue", "violet", "grey", "sky", "gold", "red")),
+        new Phone("n8", "Galaxy Note 8",
+            new Section("Animated", "n8_live_", "black", "blue", "gold", "orchid"),
+            new Section("Lock screen", "n8_lock_", "black", "blue", "gold", "orchid"),
+            new Section("Home screen", "n8_home_", "black", "blue", "gold", "orchid"),
+            new Section("Extra", "n8_extra_", "sunset", "mountains", "clouds", "sea", "dunes")),
+        new Phone("s9", "Galaxy S9",
+            new Section("Animated", "s9_live_", "violet", "blue", "gold", "grey", "purple"),
+            new Section("Lock screen", "s9_lock_", "violet", "blue", "gold", "grey", "purple"),
+            new Section("Home screen", "s9_home_", "violet", "blue", "gold", "grey", "purple"),
+            new Section("Extra", "s9_extra_", "dandelion", "black", "blue", "lilac", "grey")),
+        new Phone("n9", "Galaxy Note 9",
+            new Section("Animated", "n9_live_", "black", "blue", "brown", "purple", "silver"),
+            new Section("Lock screen", "n9_lock_", "black", "blue", "brown", "purple", "silver"),
+            new Section("Home screen", "n9_home_", "black", "blue", "brown", "purple", "silver")),
+    };
 
     static String thumb(String name) {
         return "thumb/" + name.replace("_live_", "_lock_") + ".webp";

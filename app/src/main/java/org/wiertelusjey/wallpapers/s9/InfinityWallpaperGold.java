@@ -1,5 +1,7 @@
 package org.wiertelusjey.wallpapers.s9;
 
+import org.wiertelusjey.wallpapers.Tex;
+
 import org.wiertelusjey.wallpapers.R;
 
 public final class InfinityWallpaperGold {
@@ -14,8 +16,8 @@ public final class InfinityWallpaperGold {
             return R.raw.vertex_data_gold;
         }
         if (i == 1) {
-            return R.raw.wallpaper_gold_lock;
+            return Tex.wallpaper_gold_lock;
         }
-        return R.raw.wallpaper_gold_home;
+        return Tex.wallpaper_gold_home;
     }
 }

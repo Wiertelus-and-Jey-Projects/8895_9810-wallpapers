@@ -1,6 +1,8 @@
 package org.wiertelusjey.wallpapers;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.WallpaperInfo;
 import android.app.WallpaperManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
@@ -9,12 +11,17 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Outline;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.format.Formatter;
 import android.util.LruCache;
 import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.widget.BaseAdapter;
+import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -25,7 +32,10 @@ import android.widget.Toast;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -36,20 +46,28 @@ public class MainActivity extends Activity {
 
     private final ExecutorService loader = Executors.newFixedThreadPool(2);
     private final LruCache<String, Bitmap> thumbs = new LruCache<>(48);
-    /** A String is a header, a String[] is one row of pictures. */
+    /** A Phone, a String for a section, or a String[] for one row of pictures. */
     private final List<Object> rows = new ArrayList<>();
     private int columns;
+    private final Rows adapter = new Rows();
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable watch = this::watchDownloads;
+    /** Outlives the activity, so turning the device does not start it twice. UI thread only. */
+    private static final Set<String> installing = new HashSet<>();
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         columns = Math.max(2, Math.min(MAX_COLUMNS, getResources().getConfiguration().screenWidthDp / CELL_DP));
-        for (Catalog.Section section : Catalog.SECTIONS) {
-            rows.add(section.title);
-            for (int i = 0; i < section.names.length; i += columns) {
-                String[] row = new String[Math.min(columns, section.names.length - i)];
-                System.arraycopy(section.names, i, row, 0, row.length);
-                rows.add(row);
+        for (Catalog.Phone phone : Catalog.PHONES) {
+            rows.add(phone);
+            for (Catalog.Section section : phone.sections) {
+                rows.add(section.title);
+                for (int i = 0; i < section.names.length; i += columns) {
+                    String[] row = new String[Math.min(columns, section.names.length - i)];
+                    System.arraycopy(section.names, i, row, 0, row.length);
+                    rows.add(row);
+                }
             }
         }
         ListView list = new ListView(this);
@@ -58,7 +76,7 @@ public class MainActivity extends Activity {
         list.setSelector(android.R.color.transparent);
         list.setItemsCanFocus(true);
         list.setClipToPadding(false);
-        list.setAdapter(new Rows());
+        list.setAdapter(adapter);
         // Pictures may pass below the gesture bar, but not behind the clock.
         FrameLayout root = new FrameLayout(this);
         root.addView(list);
@@ -84,7 +102,100 @@ public class MainActivity extends Activity {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
+    @Override
+    protected void onStart() {
+        super.onStart();
+        watchDownloads();
+    }
+
+    @Override
+    protected void onStop() {
+        handler.removeCallbacks(watch);
+        super.onStop();
+    }
+
+    /** Shows the progress and puts finished packs in place. */
+    private void watchDownloads() {
+        handler.removeCallbacks(watch);
+        boolean any = false;
+        for (Catalog.Phone phone : Catalog.PHONES) {
+            String id = phone.id;
+            any |= installing.contains(id);
+            if (!Packs.downloading(this, id) || installing.contains(id)) continue;
+            int progress = Packs.progress(this, id);
+            if (progress == Packs.FAILED) {
+                Packs.cancel(this, id);
+                toast(getString(R.string.download_failed, phone.title));
+            } else if (progress == Packs.LOADED) {
+                install(phone);
+                any = true;
+            } else {
+                any = true;
+            }
+        }
+        adapter.notifyDataSetChanged();
+        if (any) handler.postDelayed(watch, 700);
+    }
+
+    private void install(Catalog.Phone phone) {
+        installing.add(phone.id);
+        new Thread(() -> {
+            String error = null;
+            try {
+                Packs.install(getApplicationContext(), phone.id);
+            } catch (IOException | RuntimeException e) {
+                error = e.getMessage();
+            }
+            String result = error;
+            runOnUiThread(() -> {
+                installing.remove(phone.id);
+                if (result != null) toast(getString(R.string.download_failed, phone.title) + ": " + result);
+                adapter.notifyDataSetChanged();
+            });
+        }).start();
+    }
+
+    private void askDownload(Catalog.Phone phone) {
+        new AlertDialog.Builder(this)
+                .setTitle(phone.title)
+                .setMessage(getString(R.string.download_ask, Formatter.formatShortFileSize(this, Packs.get(this, phone.id).size)))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.download, (d, w) -> {
+                    Packs.download(this, phone.id);
+                    watchDownloads();
+                })
+                .show();
+    }
+
+    private void askRemove(Catalog.Phone phone) {
+        WallpaperInfo info = WallpaperManager.getInstance(this).getWallpaperInfo();
+        boolean used = info != null && info.getPackageName().equals(getPackageName())
+                && info.getComponent().getClassName().contains("." + phone.id.toUpperCase(Locale.ROOT) + "Live");
+        if (used) {
+            toast(getString(R.string.remove_used));
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(phone.title)
+                .setMessage(R.string.remove_ask)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.remove, (d, w) -> {
+                    Packs.delete(this, phone.id);
+                    adapter.notifyDataSetChanged();
+                })
+                .show();
+    }
+
+    private void toast(String text) {
+        Toast.makeText(this, text, Toast.LENGTH_LONG).show();
+    }
+
     private void open(String name) {
+        for (Catalog.Phone phone : Catalog.PHONES) {
+            if (!phone.id.equals(Packs.idOf(name)) || Packs.ready(this, phone.id)) continue;
+            if (!Packs.downloading(this, phone.id)) askDownload(phone);
+            return;
+        }
         ComponentName live = Catalog.live(this, name);
         if (live == null) {
             startActivity(new Intent(this, PreviewActivity.class).putExtra(PreviewActivity.NAME, name));
@@ -126,8 +237,8 @@ public class MainActivity extends Activity {
         @Override public int getCount() { return rows.size(); }
         @Override public Object getItem(int i) { return rows.get(i); }
         @Override public long getItemId(int i) { return i; }
-        @Override public int getViewTypeCount() { return 2; }
-        @Override public int getItemViewType(int i) { return rows.get(i) instanceof String ? 0 : 1; }
+        @Override public int getViewTypeCount() { return 3; }
+        @Override public int getItemViewType(int i) { return rows.get(i) instanceof String ? 0 : rows.get(i) instanceof String[] ? 1 : 2; }
         @Override public boolean areAllItemsEnabled() { return false; }
         @Override public boolean isEnabled(int i) { return false; }
 
@@ -139,8 +250,14 @@ public class MainActivity extends Activity {
                 header.setText((String) row);
                 return header;
             }
+            if (row instanceof Catalog.Phone) {
+                LinearLayout title = old != null ? (LinearLayout) old : phoneTitle();
+                show(title, (Catalog.Phone) row);
+                return title;
+            }
             LinearLayout line = old != null ? (LinearLayout) old : line();
             String[] names = (String[]) row;
+            boolean ready = Packs.ready(MainActivity.this, Packs.idOf(names[0]));
             for (int c = 0; c < columns; c++) {
                 ImageView cell = (ImageView) line.getChildAt(c);
                 if (c >= names.length) {
@@ -152,16 +269,58 @@ public class MainActivity extends Activity {
                 cell.setVisibility(View.VISIBLE);
                 cell.setContentDescription(name.replace('_', ' '));
                 cell.setOnClickListener(v -> open(name));
+                cell.setAlpha(ready ? 1 : 0.5f);
                 load(cell, name);
             }
             return line;
         }
 
+        private LinearLayout phoneTitle() {
+            LinearLayout line = new LinearLayout(MainActivity.this);
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            line.setPadding(dp(8), dp(32), dp(8), 0);
+            TextView title = new TextView(MainActivity.this);
+            title.setTextSize(26);
+            title.setTextColor(0xFFFFFFFF);
+            line.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            Button button = new Button(MainActivity.this, null, android.R.attr.borderlessButtonStyle);
+            button.setAllCaps(false);
+            button.setTextColor(0xFF8AB4F8);
+            line.addView(button);
+            return line;
+        }
+
+        private void show(LinearLayout line, Catalog.Phone phone) {
+            MainActivity activity = MainActivity.this;
+            ((TextView) line.getChildAt(0)).setText(phone.title);
+            Button button = (Button) line.getChildAt(1);
+            button.setVisibility(Packs.bundled(activity, phone.id) ? View.GONE : View.VISIBLE);
+            button.setEnabled(!installing.contains(phone.id));
+            if (Packs.ready(activity, phone.id)) {
+                button.setText(R.string.remove);
+                button.setOnClickListener(v -> askRemove(phone));
+            } else if (Packs.downloading(activity, phone.id)) {
+                int progress = Math.max(0, Packs.progress(activity, phone.id));
+                button.setText(getString(R.string.downloading, progress));
+                button.setOnClickListener(v -> {
+                    Packs.cancel(activity, phone.id);
+                    watchDownloads();
+                });
+            } else {
+                button.setText(getString(R.string.download_size,
+                        Formatter.formatShortFileSize(activity, Packs.get(activity, phone.id).size)));
+                button.setOnClickListener(v -> {
+                    Packs.download(activity, phone.id);
+                    watchDownloads();
+                });
+            }
+        }
+
         private TextView header() {
             TextView text = new TextView(MainActivity.this);
-            text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+            text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             text.setTextColor(0xFFFFFFFF);
-            text.setPadding(dp(8), dp(24), dp(8), dp(8));
+            text.setPadding(dp(8), dp(16), dp(8), dp(4));
             return text;
         }
 

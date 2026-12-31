@@ -1,6 +1,7 @@
 package org.wiertelusjey.wallpapers.s8.theme.pink;
 
-import org.wiertelusjey.wallpapers.R;
+import org.wiertelusjey.wallpapers.Tex;
+
 import android.content.Context;
 import org.wiertelusjey.wallpapers.s8.tangram.TangramMapData;
 import org.wiertelusjey.wallpapers.s8.tangram.TangramSystem;
@@ -14,7 +15,7 @@ public class TangramPinkSystem extends TangramSystem {
     public static final float mapWidth = 2838.0f;
     public static final float previewHeight = 2960.0f;
     public static final float previewWidth = 1440.0f;
-    public static final int textureId = R.raw.infinity_lockscreen_effect_pink;
+    public static final int textureId = Tex.infinity_lockscreen_effect_pink;
 
     public TangramPinkSystem(Context context) {
         super(context);
@@ -35,7 +36,7 @@ public class TangramPinkSystem extends TangramSystem {
     @Override
     protected TangramMapData getTextureMapData() {
         TangramMapData data = new TangramMapData();
-        data.mapId = R.raw.infinity_lockscreen_effect_pink;
+        data.mapId = Tex.infinity_lockscreen_effect_pink;
         data.mapWidth = 2838.0f;
         data.mapHeight = 3142.0f;
         data.previewHeight = 2960.0f;

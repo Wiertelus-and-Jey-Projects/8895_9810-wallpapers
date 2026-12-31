@@ -1,5 +1,7 @@
 package org.wiertelusjey.wallpapers.s9;
 
+import org.wiertelusjey.wallpapers.Tex;
+
 import org.wiertelusjey.wallpapers.R;
 
 public final class InfinityWallpaperPurple {
@@ -14,8 +16,8 @@ public final class InfinityWallpaperPurple {
             return R.raw.vertex_data_purple;
         }
         if (i == 1) {
-            return R.raw.wallpaper_purple_lock;
+            return Tex.wallpaper_purple_lock;
         }
-        return R.raw.wallpaper_purple_home;
+        return Tex.wallpaper_purple_home;
     }
 }

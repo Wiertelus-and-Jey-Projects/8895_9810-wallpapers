@@ -1,5 +1,6 @@
 package org.wiertelusjey.wallpapers.s9.wbgl;
 
+import org.wiertelusjey.wallpapers.Packs;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -43,7 +44,7 @@ public class WbglUtils {
         if (context == null || i < 0) {
             return null;
         }
-        InputStream inputStreamOpenRawResource = context.getResources().openRawResource(i);
+        InputStream inputStreamOpenRawResource = Packs.texture(context, i);
         try {
             return BitmapFactory.decodeStream(inputStreamOpenRawResource);
         } finally {

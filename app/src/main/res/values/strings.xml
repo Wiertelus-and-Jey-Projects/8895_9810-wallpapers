@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">S8 + S9 Wallpapers</string>
+    <string name="app_name">S8 S9 Note Wallpapers</string>
     <string name="home">Home</string>
     <string name="lock">Lock</string>
     <string name="both">Both</string>
@@ -9,4 +9,12 @@
     <string name="failed">Could not set the wallpaper: %1$s</string>
     <string name="blocked">This device does not allow changing the wallpaper</string>
     <string name="no_live">This device has no animated wallpapers</string>
+    <string name="download">Download</string>
+    <string name="download_size">Download %1$s</string>
+    <string name="download_ask">Download the wallpapers of this phone (%1$s)?</string>
+    <string name="downloading">%1$d %% · Cancel</string>
+    <string name="download_failed">Download failed: %1$s</string>
+    <string name="remove">Remove</string>
+    <string name="remove_ask">Remove the pictures of this phone from the device? You can download them again. A picture you set stays.</string>
+    <string name="remove_used">Choose another wallpaper first, this one is in use</string>
 </resources>

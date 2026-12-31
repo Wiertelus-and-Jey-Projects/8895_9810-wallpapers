@@ -1,6 +1,7 @@
 package org.wiertelusjey.wallpapers.s8.theme.black;
 
-import org.wiertelusjey.wallpapers.R;
+import org.wiertelusjey.wallpapers.Tex;
+
 import android.content.Context;
 import org.wiertelusjey.wallpapers.s8.tangram.TangramMapData;
 import org.wiertelusjey.wallpapers.s8.tangram.TangramSystem;
@@ -13,7 +14,7 @@ public class TangramBlackSystem extends TangramSystem {
     public static final float mapWidth = 3463.0f;
     public static final float previewHeight = 2960.0f;
     public static final float previewWidth = 1440.0f;
-    public static final int textureId = R.raw.infinity_lockscreen_effect;
+    public static final int textureId = Tex.infinity_lockscreen_effect;
 
     public TangramBlackSystem(Context context) {
         super(context);
@@ -22,7 +23,7 @@ public class TangramBlackSystem extends TangramSystem {
     @Override
     protected TangramMapData getTextureMapData() {
         TangramMapData data = new TangramMapData();
-        data.mapId = R.raw.infinity_lockscreen_effect;
+        data.mapId = Tex.infinity_lockscreen_effect;
         data.mapWidth = 3463.0f;
         data.mapHeight = 1531.0f;
         data.previewHeight = 2960.0f;

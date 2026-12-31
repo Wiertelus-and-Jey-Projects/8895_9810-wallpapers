@@ -1,10 +1,9 @@
-# S8 + S9 Wallpapers
+# S8 S9 Note Wallpapers
 
-The original wallpapers of the Galaxy S8/S8+ (Exynos 8895) and S9/S9+ (Exynos 9810) in one small Android app.
+The original wallpapers of the Galaxy S8, S9, Note 8 and Note 9 (Exynos 8895 and 9810) in one Android app.
 
-- 41 pictures: 22 from the S8, 19 from the S9, with the lock screen, home screen, extra and DeX ones
-- 11 animated ones: 6 from the S8 (stripes and floating particles) and 5 from the S9 (moving shapes). They change between lock and home screen when unlocking and follow the movement of the device
-- Full size and lossless: S8 2960x2960, S9 2560x2560, DeX 1920x1920
+- 20 animated ones, with Samsung's own animation: S8 (6), Note 8 (4), S9 (5), Note 9 (5). They change between lock and home screen when unlocking and follow the movement of the device
+- 56 pictures: lock screens, home screens and the extra ones, 2560x2560 or larger
 - Phones and tablets, upright and sideways
 - Set as home screen, lock screen or both. On a phone, drag the picture to choose the visible part
 - No internet, no ads, no other libraries. The only permission is setting the wallpaper
@@ -14,28 +13,39 @@ The original wallpapers of the Galaxy S8/S8+ (Exynos 8895) and S9/S9+ (Exynos 98
 
 ## Install
 
-Take the APK from [Releases](../../releases). It has about 320 MB, because the soft gradients would get visible stripes with normal compression.
+Take the APK from [Releases](../../releases), about 135 MB.
 
 ## Build
 
 Needs JDK 17 or newer and the Android SDK (platform 36). Set `ANDROID_HOME`, then:
 
 ```
-./gradlew assembleRelease
+./gradlew assembleFullRelease
 ```
 
-The APK is in `app/build/outputs/apk/release/`. The signing key `app/shared.keystore` is in the repo on purpose, so everybody's builds can update each other. If this repo or the app ever becomes public, make a new private key first.
+The APK is in `app/build/outputs/apk/full/release/`. The signing key `app/shared.keystore` is in the repo on purpose, so everybody's builds can update each other. If this repo or the app ever becomes public, make a new private key first.
+
+### Small version with downloads (not in use yet)
+
+`small` is the same app with 1.4 MB. It loads the pictures of a phone when somebody wants them, and checks them with the hashes in `packs.json`. It needs a public place for the packs:
+
+1. `python3 tools/packs.py` after every change in `packs/`. It writes the zips to `build/packs/`
+2. Put these zips on a server
+3. `./gradlew assembleSmallRelease -PpacksUrl=https://server/folder/`
 
 ## Where the pictures come from
 
 | Pictures | File in the system image | Names there |
 |---|---|---|
 | S8 lock screen | `priv-app/SystemUI/SystemUI.apk` | `keyguard_default_wallpaper*` |
-| S8 home, dunes, DeX | `priv-app/wallpaper-res/wallpaper-res.apk` | `default_wallpaper*`, `essential_built_in_wallpaper_1..6`, `dex_wallpaper_1..4` |
+| S8 home, dunes | `priv-app/wallpaper-res/wallpaper-res.apk` | `default_wallpaper*`, `essential_built_in_wallpaper_1..6` |
 | S9 lock screen | `system/priv-app/SystemUI/SystemUI.apk` | `keyguard_default_wallpaper*` |
-| S9 home, extra, DeX | `system/priv-app/wallpaper-res/wallpaper-res.apk` | `default_wallpaper*`, `essential_built_in_wallpaper_1..5`, `dex_wallpaper_1..4` |
+| S9 home, extra | `system/priv-app/wallpaper-res/wallpaper-res.apk` | `default_wallpaper*`, `essential_built_in_wallpaper_1..5` |
+| Note 8, Note 9 | same places | same names |
 
-The S9 files are unchanged. The S8 files, except the pink lock screen, are `.qmg`, Samsung's own picture format. They were decoded with the phone's own `libhwui.so` and saved as lossless WebP. `tools/qmg.cpp` is the small program for that; it runs under `qemu-aarch64` with the libraries of the S8 image:
+The pictures in `packs/` are JPEG 4:4:4 with quality 95, made with `tools/compress.py` from lossless ones. Soft gradients move by about 1 of 256 steps at most, so there are no stripes. The lossless S8 and S9 ones are in the git history (tag `v1.3`, `app/src/main/assets/full`). The DeX pictures are left out.
+
+The S8 and Note 8 files, except the pink S8 lock screen, are `.qmg`, Samsung's own picture format. They were decoded with the phone's own `libhwui.so` and saved as lossless WebP. `tools/qmg.cpp` is the small program for that; it runs under `qemu-aarch64` with the libraries of the S8 image:
 
 ```
 clang++ --target=aarch64-linux-android28 -fuse-ld=lld -nostdlib -fno-exceptions \
@@ -48,11 +58,13 @@ qemu-aarch64-static -L root -E LD_LIBRARY_PATH=/system/lib64 qmg in.qmg out.rgba
 
 ## The animated ones
 
-`s8/`, `s9/`, `anim/` and `sine/` are Samsung's own code from `com.android.systemui.infinity` in both SystemUI.apk, decompiled and changed as little as possible, with its textures, shaders and shapes. `LiveWallpaper.java`, `S8Live.java`, `S9Live.java` and `Gyro.java` are new and connect it to normal Android: Samsung's lock screen sends its own commands for lock and unlock, here the screen and unlock broadcasts are used. The always-on display part is left out.
+`s8/`, `s9/`, `n8/`, `n9/`, `anim/` and `sine/` are Samsung's own code from `com.android.systemui.infinity` in the SystemUI.apk of each phone, decompiled and changed as little as possible, with its textures, shaders and shapes. `LiveWallpaper.java`, the four `*Live.java` and `Gyro.java` are new and connect it to normal Android: Samsung's lock screen sends its own commands for lock and unlock, here the screen and unlock broadcasts are used. The always-on display part is left out.
+
+The Note 8 code is not in the APK but in `oat/arm64/SystemUI.vdex`. `vdexExtractor` gets it out, and `tools/cdex.py` turns its compact dex files into normal ones for jadx.
 
 ## Adding a picture
 
-Put the full picture in `app/src/main/assets/full/`, a 480x480 one with the same name in `assets/thumb/`, both square and `.webp`, and add the name in `Catalog.java`.
+Put it in `packs/<phone>/`, a 480x480 WebP with the same name in `app/src/main/assets/thumb/`, both square, and add the name in `Catalog.java`. Then run `tools/packs.py`.
 
 ## Rights
 

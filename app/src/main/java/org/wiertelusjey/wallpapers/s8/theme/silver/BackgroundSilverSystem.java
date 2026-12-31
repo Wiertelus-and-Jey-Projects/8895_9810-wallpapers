@@ -1,8 +1,9 @@
 package org.wiertelusjey.wallpapers.s8.theme.silver;
 
+import org.wiertelusjey.wallpapers.Tex;
+
 import android.content.Context;
 import org.wiertelusjey.wallpapers.s8.background.BackgroundSystem;
-import org.wiertelusjey.wallpapers.R;
 
 public class BackgroundSilverSystem extends BackgroundSystem {
     private float[][] homeBGColor;
@@ -10,7 +11,7 @@ public class BackgroundSilverSystem extends BackgroundSystem {
 
     @Override
     public int getTextureLockId() {
-        return R.raw.infinity_lockscreen_background_silver;
+        return Tex.infinity_lockscreen_background_silver;
     }
 
     @Override

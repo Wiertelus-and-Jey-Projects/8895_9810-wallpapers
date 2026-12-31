@@ -7,9 +7,23 @@ android {
         applicationId 'org.wiertelusjey.wallpapers'
         minSdk 26
         targetSdk 36
-        versionCode 4
-        versionName '1.3'
+        versionCode 5
+        versionName '2.0'
     }
+    buildFeatures { buildConfig true }
+    // full: all pictures inside. small: loads them from PACKS_URL, see tools/packs.py.
+    flavorDimensions 'pictures'
+    productFlavors {
+        full {
+            dimension 'pictures'
+            buildConfigField 'String', 'PACKS_URL', '""'
+        }
+        small {
+            dimension 'pictures'
+            buildConfigField 'String', 'PACKS_URL', "\"${project.findProperty('packsUrl') ?: 'https://example.invalid/'}\""
+        }
+    }
+    sourceSets { full { assets.srcDir layout.buildDirectory.dir('bundled').get().asFile } }
     // The key is in the repo, so an APK built on any computer updates the others.
     signingConfigs {
         shared {
@@ -32,3 +46,9 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+def bundlePacks = tasks.register('bundlePacks', Sync) {
+    from rootProject.file('packs')
+    into layout.buildDirectory.dir('bundled/bundled')
+}
+tasks.configureEach { if (it.name ==~ /(merge|generate|lint|package).*Full.*(Assets|Release|Debug).*/ && it.name != 'bundlePacks') dependsOn bundlePacks }

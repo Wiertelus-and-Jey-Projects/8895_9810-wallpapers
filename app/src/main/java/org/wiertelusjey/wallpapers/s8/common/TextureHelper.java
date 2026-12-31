@@ -1,5 +1,6 @@
 package org.wiertelusjey.wallpapers.s8.common;
 
+import org.wiertelusjey.wallpapers.Packs;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -21,7 +22,7 @@ public class TextureHelper {
         options.inScaled = false;
         // The colours in the files are multiplied with alpha already.
         options.inPremultiplied = false;
-        Bitmap bitmap = BitmapFactory.decodeResource(context.getResources(), resourceId, options);
+        Bitmap bitmap = BitmapFactory.decodeStream(Packs.texture(context, resourceId), null, options);
         if (bitmap == null) {
             Log.w(TAG, "Resource ID " + resourceId + " could not be decoded.");
             GLES30.glDeleteTextures(1, textureObjectIds, 0);

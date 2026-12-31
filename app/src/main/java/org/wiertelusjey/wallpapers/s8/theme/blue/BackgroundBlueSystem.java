@@ -1,8 +1,9 @@
 package org.wiertelusjey.wallpapers.s8.theme.blue;
 
+import org.wiertelusjey.wallpapers.Tex;
+
 import android.content.Context;
 import org.wiertelusjey.wallpapers.s8.background.BackgroundSystem;
-import org.wiertelusjey.wallpapers.R;
 
 public class BackgroundBlueSystem extends BackgroundSystem {
     private float[][] homeBGColor;
@@ -10,7 +11,7 @@ public class BackgroundBlueSystem extends BackgroundSystem {
 
     @Override
     public int getTextureLockId() {
-        return R.raw.infinity_lockscreen_background_blue;
+        return Tex.infinity_lockscreen_background_blue;
     }
 
     @Override

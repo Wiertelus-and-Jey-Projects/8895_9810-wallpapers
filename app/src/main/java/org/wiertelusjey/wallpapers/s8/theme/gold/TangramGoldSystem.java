@@ -1,6 +1,7 @@
 package org.wiertelusjey.wallpapers.s8.theme.gold;
 
-import org.wiertelusjey.wallpapers.R;
+import org.wiertelusjey.wallpapers.Tex;
+
 import android.content.Context;
 import org.wiertelusjey.wallpapers.s8.tangram.TangramMapData;
 import org.wiertelusjey.wallpapers.s8.tangram.TangramSystem;
@@ -13,7 +14,7 @@ public class TangramGoldSystem extends TangramSystem {
     public static final float mapWidth = 3395.0f;
     public static final float previewHeight = 2960.0f;
     public static final float previewWidth = 1440.0f;
-    public static final int textureId = R.raw.infinity_lockscreen_effect_gold;
+    public static final int textureId = Tex.infinity_lockscreen_effect_gold;
 
     public TangramGoldSystem(Context context) {
         super(context);
@@ -24,7 +25,7 @@ public class TangramGoldSystem extends TangramSystem {
     @Override
     protected TangramMapData getTextureMapData() {
         TangramMapData data = new TangramMapData();
-        data.mapId = R.raw.infinity_lockscreen_effect_gold;
+        data.mapId = Tex.infinity_lockscreen_effect_gold;
         data.mapWidth = 3395.0f;
         data.mapHeight = 1899.0f;
         data.previewHeight = 2960.0f;
