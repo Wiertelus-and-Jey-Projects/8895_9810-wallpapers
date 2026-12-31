@@ -159,7 +159,8 @@ public class ElementData {
     }
 
     private float getShapeSizeRatio() {
-        float f = this.mHeight / MODELING_DEVICE_HEIGHT;
+        // Changed from the original (height only): on a wide screen the square picture ended inside of it.
+        float f = Math.max(this.mWidth, this.mHeight) / MODELING_DEVICE_HEIGHT;
         if (f > 0.0f) {
             return f;
         }
