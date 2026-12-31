@@ -3,7 +3,8 @@
 
 JPEG 4:4:4 quality 95. Measured against the originals: soft gradients move by at
 most about 1 of 256 steps and the grain stays, so no stripes. WebP is worse here,
-because it halves the colour resolution. Pictures with transparency stay WebP.
+because it halves the colour resolution. Not progressive: that opens 2 to 3 times
+slower. Pictures with transparency stay WebP.
 """
 import pathlib
 import sys
@@ -17,5 +18,4 @@ for file in sorted(src.glob("*.webp")):
     if image.mode == "RGBA" and image.getchannel("A").getextrema()[0] < 250:
         image.save(out / file.name, lossless=True, quality=100, method=6, exact=True)
     else:
-        image.convert("RGB").save(out / f"{file.stem}.jpg", quality=95, subsampling=0,
-                                  optimize=True, progressive=True)
+        image.convert("RGB").save(out / f"{file.stem}.jpg", quality=95, subsampling=0, optimize=True)
