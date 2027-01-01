@@ -54,6 +54,8 @@ internal class PetalRenderer(context: Context, palette: Int, private val seed: I
     @Volatile private var gustStart = -1L
     private val gust = FloatArray(2)
     private var flickArmed = true
+    /** Whether a shake may change the colours now (the setting can keep them). */
+    var canChange: java.util.function.BooleanSupplier? = null
     /** Told the new palette after a change, to keep it. */
     var onChange: java.util.function.IntConsumer? = null
     // colour change as go() in the script: from palette palA to palB, spreading out from the wave point
@@ -80,7 +82,7 @@ internal class PetalRenderer(context: Context, palette: Int, private val seed: I
     /** The latest gyroscope reading in rad/s, around the screen's x and y axes. */
     fun gyro(x: Float, y: Float) {
         gyroX = x; gyroY = y
-        // a quick turn of the wrist brings the next colours, rolling in the way the petals lean
+        // a shake or quick turn of the wrist brings the next colours, rolling in the way the petals lean
         val gx = y; val gy = -x
         val m = maxOf(kotlin.math.abs(gx), kotlin.math.abs(gy))
         if (m < FLICK_REARM) flickArmed = true
@@ -94,6 +96,7 @@ internal class PetalRenderer(context: Context, palette: Int, private val seed: I
         val now = SystemClock.uptimeMillis()
         if (changeAt >= 0 && now - changeAt < CHANGE_MS) return
         flickArmed = false
+        if (canChange?.asBoolean == false) return
         waveX = x; waveY = y
         target = family[(family.indexOf(target) + 1) % family.size]
         changeAt = now

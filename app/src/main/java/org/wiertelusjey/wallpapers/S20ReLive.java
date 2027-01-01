@@ -43,7 +43,7 @@ public abstract class S20ReLive extends LiveWallpaper {
     }
 
     private final class Petals implements Scene, SensorEventListener {
-        // the colours last chosen with a turn of the wrist stay
+        // the colours last chosen with a shake stay
         private final SharedPreferences prefs = getSharedPreferences("s20_re", MODE_PRIVATE);
         private final PetalRenderer renderer = new PetalRenderer(S20ReLive.this, saved(), 1);
 
@@ -61,6 +61,7 @@ public abstract class S20ReLive extends LiveWallpaper {
 
         Petals(SurfaceHolder holder) {
             renderer.setOnChange(p -> prefs.edit().putInt(color, p).apply());
+            renderer.setCanChange(() -> ShakeSetting.isEnabled(S20ReLive.this));
             surface = new Surface(S20ReLive.this, holder);
             surface.setEGLContextClientVersion(3);
             surface.setEGLConfigChooser(PetalRenderer.CONFIG);

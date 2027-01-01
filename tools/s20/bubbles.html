@@ -3,7 +3,7 @@
 #b{position:fixed;left:0;right:0;bottom:14px;text-align:center;font:14px sans-serif}button{font:inherit;margin:3px;padding:8px 14px;border:0;border-radius:18px;background:#4448;color:#fff}#i{color:#fff;text-shadow:0 0 4px #000;margin-top:4px;white-space:pre-wrap}</style>
 <canvas id=c></canvas><div id=b><button id=bc>Style</button><button id=bs>Seed</button><button id=br>Size</button><button id=bq>Quality</button><div id=i></div></div>
 <script id=fs type=x>#version 300 es
-// Real ray tracing of solid glass balls. Balls of one layer that overlap are one piece of glass.
+// Real ray tracing of solid glass balls. The script keeps the balls apart (see apart()), so each one is its own piece of glass.
 // The light comes only from a few studio softboxes around the scene, which the camera never sees directly.
 precision highp float; precision highp int;
 in vec2 uv; out vec4 o;
@@ -30,9 +30,7 @@ vec3 away(vec3 p, vec3 d){                                       // light arrivi
 float enter(vec3 p, vec3 d, out int id){ float t=1e9; id=-1;
     for(int i=0;i<uN;i++){ vec3 c=p-uB[i].xyz; float b=dot(c,d), h=b*b-dot(c,c)+uB[i].w*uB[i].w; if(h<0.0) continue; float s=-b-sqrt(h); if(s>1e-4&&s<t){ t=s; id=i; } }
     return t; }
-float leave(vec3 p, vec3 d, out int id){ float t=1e-4; id=-1;      // follow the ray through overlapping balls until it is really outside
-    for(int k=0;k<4;k++){ float t0=t; for(int i=0;i<uN;i++){ vec3 c=p-uB[i].xyz; float b=dot(c,d), h=b*b-dot(c,c)+uB[i].w*uB[i].w; if(h<0.0) continue; h=sqrt(h); if(-b-h<=t&&-b+h>t){ t=-b+h; id=i; } } if(t==t0) break; }
-    return t; }
+float leave(vec3 p, vec3 d, int id){ vec3 c=p-uB[id].xyz; float b=dot(c,d); return -b+sqrt(max(b*b-dot(c,c)+uB[id].w*uB[id].w,0.0)); }   // way out of this ball
 float air(vec3 p, vec3 d, float m, out int id){ float t=m; id=-1;
     for(int i=0;i<uNA;i++){ vec3 c=p-uA[i].xyz; float b=dot(c,d), h=b*b-dot(c,c)+uA[i].w*uA[i].w; if(h<0.0) continue; float s=-b-sqrt(h); if(s>1e-4&&s<t){ t=s; id=i; } }
     return t; }
@@ -42,12 +40,11 @@ vec3 glass(vec3 p, vec3 d, int id, float n){                       // p = point 
     for(int e=0;e<12;e++){
         if(!in_){ vec3 N=(p-uB[id].xyz)/uB[id].w; float c=max(-dot(N,d),0.0), F=fres(c,n);
             col+=th*F*env(reflect(d,N)); th*=1.0-F; d=refract(d,N,1.0/n); in_=true; }
-        else{ int j,a; float t=leave(p,d,j); float ta=air(p,d,t,a);
+        else{ int j=id,a; float t=leave(p,d,j); float ta=air(p,d,t,a);
             if(a>=0){ p+=d*ta; vec3 N=(p-uA[a].xyz)/uA[a].w; vec3 r=refract(d,N,n);          // glass into an air bubble and out again
                 if(dot(r,r)<0.5){ d=reflect(d,N); }
                 else{ float F=fres(-dot(r,N)*-1.0<0.0?-dot(r,N):0.0,n); th*=1.0-F; p+=r*(-2.0*dot(r,N)*uA[a].w); N=(p-uA[a].xyz)/uA[a].w; d=refract(r,-N,1.0/n); p+=d*2e-4; }
                 continue; }
-            if(j<0){ col+=th*away(p,d); return col; }
             p+=d*t; th*=exp(-uTint*t*uP[j].y); vec3 N=(p-uB[j].xyz)/uB[j].w; vec3 r=refract(d,-N,n);
             if(dot(r,r)<0.5){ d=reflect(d,N); p-=N*1e-4; th*=0.72; }                                       // total reflection, stays inside
             else{ float F=fres(dot(r,N),n); th*=1.0-F; d=r; in_=false; int k; float s=enter(p+N*1e-4,d,k); if(k<0){ col+=th*away(p,d); return col; } p+=N*1e-4+d*s; id=k; } }
@@ -94,12 +91,12 @@ const hex=h=>[0,2,4].map(i=>(parseInt(h.substr(i,2),16)/255)**2.2),nrm=a=>{const
 let seed=+(Q.get('seed')||1),st=+(Q.get('p')||0),LY;
 const LOOP=20,TAU=Math.PI*2;
 // layers from back to front: centre, extent, ball count, radius range, blur in picture widths, buffer
-const DEF=[{c:[-.12,-.90,-1.7],e:[.46,.24,.2],n:11,r:[.13,.21],b:.032},{c:[-.20,-.10,-.85],e:[.22,.52,.2],n:16,r:[.10,.18],b:.014},{c:[.27,-.10,0],e:[.29,.50,.24],n:21,r:[.11,.215],b:0},{c:[.42,.27,.75],e:[.17,.14,.1],n:3,r:[.15,.19],b:.012}];
+const DEF=[{c:[-.12,-.90,-1.7],e:[.48,.30,.24],n:12,r:[.13,.21],b:.032},{c:[-.20,-.10,-.85],e:[.24,.56,.2],n:20,r:[.10,.18],b:.014},{c:[.27,-.10,0],e:[.33,.56,.27],n:26,r:[.11,.215],b:0},{c:[.42,.27,.75],e:[.24,.36,.12],n:3,r:[.14,.18],b:.012}];
 const build=()=>{let s=seed*7919+13;const Rn=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296},J=k=>(Rn()*2-1)*k;
  LY=DEF.map((d,L)=>{const B=[],c=d.c.map((x,i)=>x+(seed==1?0:J([.10,.14,0][i])));
   for(let tr=0;B.length<d.n&&tr<4000;tr++){const r=d.r[0]+(d.r[1]-d.r[0])*Rn()**1.3;if(!B.length){B.push({p:[0,0,0],r:d.r[1]});continue}
-   const o=B[Rn()*B.length|0],v=nrm([J(1),J(1),J(1)]),k=(o.r+r)*(.56+Rn()*.18),p=o.p.map((x,i)=>x+v[i]*k);
-   if(p.some((x,i)=>Math.abs(x)>d.e[i])||B.some(q=>q!=o&&Math.hypot(...q.p.map((x,i)=>x-p[i]))<(q.r+r)*.52))continue;B.push({p,r})}
+   const o=B[Rn()*B.length|0],v=nrm([J(1),J(1),J(1)]),k=(o.r+r)*(1.005+Rn()*.05),p=o.p.map((x,i)=>x+v[i]*k);
+   if(p.some((x,i)=>Math.abs(x)>d.e[i])||B.some(q=>q!=o&&Math.hypot(...q.p.map((x,i)=>x-p[i]))<(q.r+r)*1.004))continue;B.push({p,r})}
   B.forEach((b,i)=>{b.h=Rn();b.a=Rn()*TAU;b.m=.006+Rn()*.008});
   const A=[];if(L==2)for(let i=0;i<4;i++){const o=B[Rn()*B.length|0];let v=nrm([J(1),J(1),.4+Rn()]),r=.011;for(let k=0;k<5;k++){A.push({o,v:v.map(x=>x*(o.r-.016-r)),r});v=nrm(v.map(x=>x+J(.16)));r=.004+Rn()*.008}}
   // free bubbles: rise through the picture, whole number of trips per loop so the loop closes
@@ -107,11 +104,15 @@ const build=()=>{let s=seed*7919+13;const Rn=()=>{s=s+0x6D2B79F5|0;let t=Math.im
   if(F.length){const o=F[0];for(let i=0;i<7;i++){const a=2.2+i*.32;A.push({f:o,v:[Math.cos(a)*.082,Math.sin(a)*.082,.03+J(.02)],r:.006+Rn()*.007})}}
   return{...d,c,B,A,F}})};build();
 const touch=[0,0,0],tv={on:0};
+// push balls apart until none of them touch. Starts from the same positions every frame, so the loop still closes
+const apart=B=>{for(let k=0;k<40;k++){let m=0;for(let i=0;i<B.length;i++)for(let j=0;j<i;j++){const a=B[i],b=B[j],d=[0,1,2].map(x=>a.w[x]-b.w[x]),l=Math.hypot(...d)+1e-6,o=a.r+b.r+.003-l;if(o<=0)continue;m=Math.max(m,o);
+  const u=a.r**3/(a.r**3+b.r**3);for(let x=0;x<3;x++){a.w[x]+=d[x]/l*o*(1-u);b.w[x]-=d[x]/l*o*u}}if(m<2e-4)break}};
 const place=(l,L,t)=>{const w=TAU*t/LOOP,S=ST[st],ya=.42*Math.sin(w+L*.9),xa=.16*Math.sin(w+1+L),cy=Math.cos(ya),sy=Math.sin(ya),cx=Math.cos(xa),sx=Math.sin(xa),ox=l.c[0]+.05*Math.sin(w+L*2),oy=l.c[1]+.07*Math.cos(w+L*1.3),b=[],p=[],a=[];
  const rot=v=>{const x=v[0]*cy+v[2]*sy,z=-v[0]*sy+v[2]*cy;return[x,v[1]*cx-z*sx,v[1]*sx+z*cx]};
  const push=q=>{const k=4/(4-q[2]),dx=q[0]*k-touch[0],dy=q[1]*k-touch[1],d=Math.hypot(dx,dy)+1e-4,f=touch[2]*.13*Math.exp(-d*d*9);q[0]+=dx/d*f;q[1]+=dy/d*f;return q};
- for(const o of l.B){const q=rot(o.p);o.w=push([ox+q[0]+o.m*Math.sin(w*2+o.a),oy+q[1]+o.m*Math.cos(w*3+o.a),l.c[2]+q[2]]);b.push(...o.w,o.r);p.push(o.h<S.k?S.d*(.5+.5*o.h/S.k):0,1,0,0)}
- for(const f of l.F){const y=((t/LOOP*f.k+f.o)%1+1)%1;f.w=push([f.x+.025*Math.sin(w*2+f.a),-1.4+2.8*y,.45]);b.push(...f.w,f.r);p.push(f.r>.1?S.d*.2:0,1,0,0)}
+ for(const o of l.B){const q=rot(o.p);o.w=push([ox+q[0]+o.m*Math.sin(w*2+o.a),oy+q[1]+o.m*Math.cos(w*3+o.a),l.c[2]+q[2]]);p.push(o.h<S.k?S.d*(.5+.5*o.h/S.k):0,1,0,0)}
+ for(const f of l.F){const y=((t/LOOP*f.k+f.o)%1+1)%1;f.w=push([f.x+.025*Math.sin(w*2+f.a),-1.4+2.8*y,.56+f.r]); p.push(f.r>.1?S.d*.2:0,1,0,0)}
+ const all=[...l.B,...l.F];apart(all);for(const o of all)b.push(...o.w,o.r);
  for(const o of l.A){const c=(o.f||o.o).w,q=o.f?o.v:rot(o.v);a.push(c[0]+q[0],c[1]+q[1],c[2]+q[2],o.r)}
  return{b,p,a}};
 const E=g.createVertexArray();let big=null;

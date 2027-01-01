@@ -105,6 +105,13 @@ public class MainActivity extends Activity {
         darkButton.setOnClickListener(v -> chooseDark(darkButton));
         headerBar.addView(darkButton);
 
+        Button shakeButton = new Button(this, null, android.R.attr.borderlessButtonStyle);
+        shakeButton.setAllCaps(false);
+        shakeButton.setTextColor(0xFF8AB4F8);
+        updateShakeButton(shakeButton);
+        shakeButton.setOnClickListener(v -> chooseShake(shakeButton));
+        headerBar.addView(shakeButton);
+
         list.addHeaderView(headerBar, null, false);
         list.setAdapter(adapter);
         // Pictures may pass below the gesture bar, but not behind the clock.
@@ -274,11 +281,29 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    private void updateShakeButton(Button button) {
+        boolean on = ShakeSetting.isEnabled(this);
+        button.setText(getString(R.string.shake_value, getString(on ? R.string.aod_on : R.string.aod_off)));
+    }
+
+    private void chooseShake(Button button) {
+        boolean on = ShakeSetting.isEnabled(this);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.shake_title)
+                .setMessage(R.string.shake_note)
+                .setPositiveButton(on ? R.string.aod_turn_off : R.string.aod_turn_on, (d, w) -> {
+                    ShakeSetting.setEnabled(this, !on);
+                    updateShakeButton(button);
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
     private void updateDarkButton(Button button) {
         int m = DarkEdition.mode(this);
         int label = m == DarkEdition.ALWAYS ? R.string.dark_always
                 : m == DarkEdition.OFF ? R.string.dark_off
-                : m == DarkEdition.BLACK ? R.string.dark_black : R.string.dark_auto;
+                : m == DarkEdition.BLACK ? R.string.dark_black : R.string.dark_auto_short;   // short: three buttons share the row
         button.setText(getString(R.string.dark_edition_value, getString(label)));
     }
 
