@@ -10,6 +10,7 @@
 precision highp float;
 uniform vec2 uRes; uniform float uTime;
 uniform float uLight;   // 0 = black, 1 = silver
+uniform vec2 uSpin;     // extra turn of the glass in radians, from tilting and swiping (y axis, x axis)
 out vec4 fragColor;
 #define AA 1   // the wallpaper polishes the edges afterwards
 const float HALF_LOOP = 15.0;
@@ -29,6 +30,9 @@ void setup(float t){
     mat3 Y = mat3(cos(b),0,sin(b), 0,1,0, -sin(b),0,cos(b));
     mat3 Z = mat3(cos(c),-sin(c),0, sin(c),cos(c),0, 0,0,1);
     gR = X*Y*Z;
+    // Turned by the phone's movement, in the room: the lamps stay, the reflections slide.
+    float sy = uSpin.x, sx = uSpin.y;
+    gR = gR*mat3(cos(sy),0,-sin(sy), 0,1,0, sin(sy),0,cos(sy))*mat3(1,0,0, 0,cos(sx),sin(sx), 0,-sin(sx),cos(sx));
 }
 // soft pebble-cube: p-norm body, twisted, with one waist wave
 float map(vec3 p){

@@ -1,6 +1,10 @@
 package org.wiertelusjey.wallpapers;
 
 import android.content.Context;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.opengl.GLES30;
 import android.opengl.GLSurfaceView;
 import android.os.Build;
@@ -8,6 +12,7 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.view.Choreographer;
 import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.SurfaceHolder;
 import android.view.animation.PathInterpolator;
 
@@ -66,7 +71,7 @@ public abstract class N10ReLive extends LiveWallpaper {
         return new GlassScene(holder);
     }
 
-    private final class GlassScene implements Scene, GLSurfaceView.Renderer, Choreographer.FrameCallback {
+    private final class GlassScene implements Scene, GLSurfaceView.Renderer, Choreographer.FrameCallback, SensorEventListener {
         private static final int NONE = 0, BLACK = 1, LOCK = 2, HOME = 3;
         private static final long ENTER_MS = 1400L;    // fades in on the lock screen
         private static final long HOME_MS = 600L;      // home -> lock
@@ -85,10 +90,17 @@ public abstract class N10ReLive extends LiveWallpaper {
         private static final int AOD_DRIFT_TICKS = 60;
         /** Out of the AOD the glass starts moving again within this time. */
         private static final long RESUME_MS = 900L;
+        /** Like the S8 and S9: the glass turns with the phone and after a swipe, then springs back. */
+        private static final float SPRING = 6f;          // pull back to the middle
+        private static final float DAMPING = 4.9f;       // critical: back without swinging
+        private static final float TILT = 1.8f;          // turning the phone at 1 rad/s turns the glass about 0.3 rad
+        private static final float MAX_SPIN = 0.7f;
+        private static final float FLICK_SPEED = 1200f;  // px/s to count as a swipe
+        private static final float FLICK_KICK = 2.6f;    // about 20 degrees, like the S9
         /** Silver: from the dark look (AOD, screen just on) to the light room. */
         private static final long LIGHT_MS = 1400L;
         /** Drawn this wide across the short side, then polished to twice that (the full screen of most phones). */
-        private static final int SCENE_SIDE = 540;
+        private static final int SCENE_SIDE = 640;
 
         private final Surface surface;
         private final PathInterpolator ease = new PathInterpolator(0.33f, 0f, 0.1f, 1f); // S9 SineInOut90
@@ -110,6 +122,12 @@ public abstract class N10ReLive extends LiveWallpaper {
         /** Leaving the AOD: the still picture comes to life, no fade from black. */
         private boolean fromAod;
         private long resumeStartMs;
+        private final SensorManager sensors = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
+        private final Sensor gyroscope = sensors != null ? sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE) : null;
+        private boolean sensing;
+        private float gyroX, gyroY;           // rad/s, the latest reading
+        private float spinVelX, spinVelY;
+        private VelocityTracker swipe;
         private boolean lightUp;
         private long lightStartMs;
         private float lightFrom;
@@ -123,12 +141,14 @@ public abstract class N10ReLive extends LiveWallpaper {
         private volatile boolean aodFrame;
         /** 0 = the dark look, 1 = the light room (silver only). */
         private volatile float light;
+        private volatile float spinX, spinY;
         /** Set when the drawn frames no longer fit (AOD look): the GL thread draws anew. */
         private volatile boolean flushFrames;
 
         // GL thread
         private int sceneProgram, sceneRes, sceneTime, sceneLight;
-        private float decodingLight;
+        private float decodingLight, decodingSpinX, decodingSpinY;
+        private int sceneSpin;
         private int cleanProgram, cleanFrame, cleanStep, cleanOut;
         private int showProgram, showA, showB, showMix, showZoom, showShift, showLevel;
         private int rawTex, rawBuf;
@@ -224,6 +244,14 @@ public abstract class N10ReLive extends LiveWallpaper {
                 light = lightFrom + (1f - lightFrom) * ease.getInterpolation(t);
                 if (t >= 1f) lightUp = false;
             }
+            // Tilt and swipe: a spring driven by the gyroscope.
+            float fade = (float) Math.exp(-dt * 8f);   // readings get old between events
+            gyroX *= fade;
+            gyroY *= fade;
+            spinVelX += (TILT * gyroY - SPRING * spinX - DAMPING * spinVelX) * dt;
+            spinVelY += (TILT * gyroX - SPRING * spinY - DAMPING * spinVelY) * dt;
+            spinX = Math.max(-MAX_SPIN, Math.min(MAX_SPIN, spinX + spinVelX * dt));
+            spinY = Math.max(-MAX_SPIN, Math.min(MAX_SPIN, spinY + spinVelY * dt));
             // The burn-in drift of the AOD goes back to the middle.
             float back = (float) Math.exp(-dt * 4f);
             shiftX *= back;
@@ -251,12 +279,14 @@ public abstract class N10ReLive extends LiveWallpaper {
         private void start() {
             if (!visible || aodActive || mode == BLACK || mode == NONE || running) return;
             running = true;
+            sense(true);
             lastFrameNanos = 0;
             Choreographer.getInstance().postFrameCallback(this);
         }
 
         private void stop() {
             running = false;
+            sense(false);
             Choreographer.getInstance().removeFrameCallback(this);
         }
 
@@ -385,6 +415,7 @@ public abstract class N10ReLive extends LiveWallpaper {
             alpha = 1f;
             shiftX = 0f;
             shiftY = 0f;
+            spinX = spinY = spinVelX = spinVelY = 0f; // the AOD picture in its normal pose
             // On a drawn frame: it is drawn once, the drift only moves it.
             time = Math.floor(time / STEP) * STEP;
             if (light > 0f) {
@@ -408,7 +439,56 @@ public abstract class N10ReLive extends LiveWallpaper {
             surface.requestRender();
         }
 
-        @Override public void touch(MotionEvent event) {}
+        private void sense(boolean on) {
+            if (on == sensing || gyroscope == null) return;
+            sensing = on;
+            if (on) {
+                sensors.registerListener(this, gyroscope, SensorManager.SENSOR_DELAY_GAME);
+            } else {
+                sensors.unregisterListener(this);
+                gyroX = gyroY = 0f;
+            }
+        }
+
+        @Override
+        public void onSensorChanged(SensorEvent event) {
+            gyroX = event.values[0];
+            gyroY = event.values[1];
+        }
+
+        @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+
+        /** A quick sideways swipe turns the glass on, like the S9. */
+        @Override
+        public void touch(MotionEvent event) {
+            if (!running) return;
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    if (swipe != null) swipe.recycle();
+                    swipe = VelocityTracker.obtain();
+                    swipe.addMovement(event);
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    if (swipe != null) swipe.addMovement(event);
+                    break;
+                case MotionEvent.ACTION_UP:
+                    if (swipe == null) break;
+                    swipe.addMovement(event);
+                    swipe.computeCurrentVelocity(1000);
+                    float vx = swipe.getXVelocity();
+                    if (Math.abs(vx) > FLICK_SPEED && Math.abs(vx) > 2f * Math.abs(swipe.getYVelocity())) {
+                        spinVelX += Math.signum(vx) * FLICK_KICK;
+                    }
+                    swipe.recycle();
+                    swipe = null;
+                    break;
+                case MotionEvent.ACTION_CANCEL:
+                    if (swipe != null) swipe.recycle();
+                    swipe = null;
+                    break;
+                default:
+            }
+        }
 
         @Override
         public void destroy() {
@@ -424,6 +504,7 @@ public abstract class N10ReLive extends LiveWallpaper {
             sceneRes = GLES30.glGetUniformLocation(sceneProgram, "uRes");
             sceneTime = GLES30.glGetUniformLocation(sceneProgram, "uTime");
             sceneLight = GLES30.glGetUniformLocation(sceneProgram, "uLight");
+            sceneSpin = GLES30.glGetUniformLocation(sceneProgram, "uSpin");
             cleanProgram = link(R.raw.n10re_clean_frag);
             cleanFrame = GLES30.glGetUniformLocation(cleanProgram, "uFrame");
             cleanStep = GLES30.glGetUniformLocation(cleanProgram, "uStep");
@@ -500,6 +581,8 @@ public abstract class N10ReLive extends LiveWallpaper {
                 decoding = key;
                 decodedRows = 0;
                 decodingLight = light; // the same for every slice of a frame
+                decodingSpinX = spinX;
+                decodingSpinY = spinY;
             }
             int n = Math.min(rows, frameH - decodedRows);
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, rawBuf);
@@ -510,6 +593,7 @@ public abstract class N10ReLive extends LiveWallpaper {
             GLES30.glUniform2f(sceneRes, frameW, frameH);
             GLES30.glUniform1f(sceneTime, (float) ((key % LOOP_FRAMES) * STEP));
             GLES30.glUniform1f(sceneLight, decodingLight);
+            GLES30.glUniform2f(sceneSpin, decodingSpinX, decodingSpinY);
             drawQuad(sceneProgram);
             GLES30.glDisable(GLES30.GL_SCISSOR_TEST);
             decodedRows += n;
