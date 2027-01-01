@@ -158,7 +158,6 @@ public abstract class N10ReLive extends LiveWallpaper {
         private int decodedRows;
         private int frameW, frameH, outW, outH, viewW, viewH;
         private long lastDrawNanos;
-        private long statStart, statDraws, statFrames; // TEMP
         private final FloatBuffer quadBuf = ByteBuffer.allocateDirect(64)
                 .order(ByteOrder.nativeOrder()).asFloatBuffer();
 
@@ -615,7 +614,6 @@ public abstract class N10ReLive extends LiveWallpaper {
             drawQuad(cleanProgram);
             frameKey[slot] = key;
             decoding = -1;
-            statFrames++;
             return slot;
         }
 
@@ -670,17 +668,6 @@ public abstract class N10ReLive extends LiveWallpaper {
             GLES30.glUniform1f(showLevel, level);
             drawQuad(showProgram);
 
-            // TEMP: how it runs on the phone
-            statDraws++;
-            if (start - statStart > 2_000_000_000L) {
-                float secs = (start - statStart) / 1e9f;
-                if (statStart != 0) {
-                    Log.d("N10Re", String.format("%.0f draws/s, %.0f scene frames/s, %dx%d",
-                            statDraws / secs, statFrames / secs, frameW, frameH));
-                }
-                statStart = start;
-                statDraws = statFrames = 0;
-            }
         }
 
         private void drawQuad(int program) {

@@ -14,7 +14,8 @@ import android.view.SurfaceHolder;
  * S20 Reimagined: the petals of the S20's white video, drawn live in 3D by PetalRenderer.
  * White has the violet petals of the original, Black the same field at night.
  * The glass bubbles of the black video are ray traced, too slow for a phone, so they are
- * a pre-rendered video (BubbleScene); more styles can come with downloadable packs.
+ * pre-rendered videos (BubbleScene): the six styles of bubbles.html (Bubbles = Clear, as the original),
+ * each with seed 1 and, as _2, seed 2.
  */
 public abstract class S20ReLive extends LiveWallpaper {
     private final String color;
@@ -30,6 +31,17 @@ public abstract class S20ReLive extends LiveWallpaper {
     public static final class White extends S20ReLive { public White() { super("white", PetalRenderer.VIOLET); } }
     public static final class Black extends S20ReLive { public Black() { super("black", PetalRenderer.NIGHT); } }
     public static final class Bubbles extends S20ReLive { public Bubbles() { super("bubbles", BUBBLES); } }
+    public static final class Ice extends S20ReLive { public Ice() { super("ice", BUBBLES); } }
+    public static final class Prism extends S20ReLive { public Prism() { super("prism", BUBBLES); } }
+    public static final class Neon extends S20ReLive { public Neon() { super("neon", BUBBLES); } }
+    public static final class Amber extends S20ReLive { public Amber() { super("amber", BUBBLES); } }
+    public static final class Deepsea extends S20ReLive { public Deepsea() { super("deepsea", BUBBLES); } }
+    public static final class Bubbles_2 extends S20ReLive { public Bubbles_2() { super("bubbles_2", BUBBLES); } }
+    public static final class Ice_2 extends S20ReLive { public Ice_2() { super("ice_2", BUBBLES); } }
+    public static final class Prism_2 extends S20ReLive { public Prism_2() { super("prism_2", BUBBLES); } }
+    public static final class Neon_2 extends S20ReLive { public Neon_2() { super("neon_2", BUBBLES); } }
+    public static final class Amber_2 extends S20ReLive { public Amber_2() { super("amber_2", BUBBLES); } }
+    public static final class Deepsea_2 extends S20ReLive { public Deepsea_2() { super("deepsea_2", BUBBLES); } }
 
     @Override
     String picture() {
@@ -38,7 +50,7 @@ public abstract class S20ReLive extends LiveWallpaper {
 
     @Override
     Scene createScene(SurfaceHolder holder) {
-        if (palette == BUBBLES) return new BubbleScene(this, holder, "s20_bubbles_clear");
+        if (palette == BUBBLES) return new BubbleScene(this, holder, "s20_bubbles_" + color.replace("bubbles", "clear"));
         return new Petals(holder);
     }
 

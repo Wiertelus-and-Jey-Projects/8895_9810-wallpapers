@@ -27,7 +27,7 @@ Needs JDK 17 or newer and the Android SDK (platform 36). Set `ANDROID_HOME`, the
 ./gradlew assembleFullRelease
 ```
 
-The APK is in `app/build/outputs/apk/full/release/`. The signing key `app/shared.keystore` is in the repo on purpose, so everybody's builds can update each other. If this repo or the app ever becomes public, make a new private key first.
+The APK is in `app/build/outputs/apk/full/release/`. Releases are built by the Release workflow (Actions tab, with a tag like `v2.4-beta5`) and signed with the private key in the repository secrets. A build without that key is signed with `app/shared.keystore` from the repo instead; it works, but does not install over an official release.
 
 ### Small version with downloads
 

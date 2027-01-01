@@ -1,0 +1,50 @@
+# Builds both APKs, signed with the private key from the repository secrets, and adds them to a release.
+# Run it from the Actions tab with a tag like v2.4-beta5; the release is made if it does not exist yet.
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag, for example v2.4-beta5
+        required: true
+      prerelease:
+        description: Pre-release
+        type: boolean
+        default: true
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Key
+        env:
+          SIGNING_STORE_BASE64: ${{ secrets.SIGNING_STORE_BASE64 }}
+        run: echo "$SIGNING_STORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+      - name: Build
+        env:
+          SIGNING_STORE: ${{ runner.temp }}/release.jks
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: ./gradlew assembleSmallRelease assembleFullRelease
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          version=${TAG#v}
+          cp app/build/outputs/apk/small/release/app-small-release.apk "wallpapers-$version.apk"
+          cp app/build/outputs/apk/full/release/app-full-release.apk "wallpapers-$version-full.apk"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --title "$version" \
+            --notes "wallpapers-$version.apk loads the pictures of a phone when you open it. The -full APK has all of them inside." \
+            $([ "${{ inputs.prerelease }}" = true ] && echo --prerelease)
+          gh release upload "$TAG" "wallpapers-$version.apk" "wallpapers-$version-full.apk" --clobber

@@ -7,7 +7,7 @@ android {
         applicationId 'org.wiertelusjey.wallpapers'
         minSdk 26
         targetSdk 36
-        versionCode 12
+        versionCode 13
         versionName '2.4'
     }
     buildFeatures { buildConfig true }
@@ -24,7 +24,10 @@ android {
         }
     }
     sourceSets { full { assets.srcDir layout.buildDirectory.dir('bundled').get().asFile } }
-    // The key is in the repo, so an APK built on any computer updates the others.
+    // Releases are signed with the private key: from the GitHub secrets in the release workflow, or from
+    // ~/.gradle/gradle.properties (wallpapersStore, wallpapersStorePassword, wallpapersKeyAlias, wallpapersKeyPassword).
+    // Without it, builds use the shared key in the repo; those do not install over official releases.
+    def secret = { env, prop -> System.getenv(env) ?: project.findProperty(prop) }
     signingConfigs {
         shared {
             storeFile file('shared.keystore')
@@ -32,11 +35,19 @@ android {
             keyAlias 'shared'
             keyPassword 'android'
         }
+        if (secret('SIGNING_STORE', 'wallpapersStore')) {
+            release {
+                storeFile file(secret('SIGNING_STORE', 'wallpapersStore'))
+                storePassword secret('SIGNING_STORE_PASSWORD', 'wallpapersStorePassword')
+                keyAlias secret('SIGNING_KEY_ALIAS', 'wallpapersKeyAlias')
+                keyPassword secret('SIGNING_KEY_PASSWORD', 'wallpapersKeyPassword')
+            }
+        }
     }
     buildTypes {
         debug { signingConfig signingConfigs.shared }
         release {
-            signingConfig signingConfigs.shared
+            signingConfig signingConfigs.findByName('release') ?: signingConfigs.shared
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
