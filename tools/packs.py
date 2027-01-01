@@ -15,7 +15,7 @@ out.mkdir(parents=True, exist_ok=True)
 for old in out.glob("*.zip"):
     old.unlink()
 packs = []
-for name in ("s8", "s9", "n8", "n9", "s10", "n10", "s20"):
+for name in ("s8", "s9", "n8", "n9", "s10", "n10", "s20", "s21u"):
     temp = out / f"{name}.tmp"
     with zipfile.ZipFile(temp, "w", zipfile.ZIP_STORED) as pack:
         for file in sorted((root / "packs" / name).iterdir()):
