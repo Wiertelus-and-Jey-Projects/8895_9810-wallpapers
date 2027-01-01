@@ -332,7 +332,7 @@ internal class PetalRenderer(context: Context, palette: Int, private val seed: I
         private const val TILT = 6f
         private const val MAX_TILT = .45f
         /** Bump when build() changes, so old caches are not used. */
-        private const val CACHE_VERSION = 1
+        const val CACHE_VERSION = 1
 
         private fun hex(h: String) = FloatArray(3) { i -> h.substring(i * 2, i * 2 + 2).toInt(16) / 255f }
 

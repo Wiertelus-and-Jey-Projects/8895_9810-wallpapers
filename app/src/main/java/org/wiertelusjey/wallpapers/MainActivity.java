@@ -74,6 +74,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        new Thread(() -> Packs.cleanUp(getApplicationContext())).start();
         columns = Math.max(2, Math.min(MAX_COLUMNS, getResources().getConfiguration().screenWidthDp / CELL_DP));
         String id = state != null ? state.getString(STATE_PHONE) : null;
         for (Catalog.Phone phone : Catalog.PHONES) {

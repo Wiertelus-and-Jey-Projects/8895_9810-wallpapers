@@ -265,6 +265,29 @@ public final class Packs {
         if (videos != null) for (File video : videos) video.delete();
     }
 
+    /** Deletes what no wallpaper uses any more: packs of older versions, their videos, old petal caches. */
+    static void cleanUp(Context context) {
+        java.util.Set<String> current = new java.util.HashSet<>();
+        for (Pack pack : all(context)) current.add(file(context, pack).getName());
+        File[] packs = context.getFilesDir().listFiles((dir, name) -> name.endsWith(".zip") || name.endsWith(".zip.part"));
+        if (packs != null) for (File file : packs) if (!current.contains(file.getName())) file.delete();
+        File[] loaded = context.getExternalFilesDir(null) != null ? context.getExternalFilesDir(null).listFiles() : null;
+        // finished or stopped downloads that were never installed
+        if (loaded != null) for (File file : loaded) {
+            int dash = file.getName().indexOf('-');
+            if (dash < 0 || !running(context).contains(file.getName().substring(0, dash))) file.delete();
+        }
+        String petals = "petals-" + PetalRenderer.CACHE_VERSION + "-";
+        File[] cache = context.getCacheDir().listFiles();
+        if (cache != null) for (File file : cache) {
+            String name = file.getName();
+            int zip = name.indexOf(".zip-");
+            boolean old = zip > 0 ? !current.contains(name.substring(0, zip + 4))
+                    : name.startsWith("petals-") && !name.startsWith(petals);
+            if (old) file.delete();
+        }
+    }
+
     static String title(String id) {
         return id.startsWith("n") ? "Note " + id.substring(1) : id.toUpperCase(java.util.Locale.ROOT);
     }
