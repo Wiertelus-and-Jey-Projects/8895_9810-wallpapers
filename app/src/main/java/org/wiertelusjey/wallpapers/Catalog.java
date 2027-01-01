@@ -61,6 +61,10 @@ final class Catalog {
             new Section("Note 10 Reimagined", "n10_re_live_", "silver", "black"),
             new Section("Lock screen", "n10_lock_", "aqua", "sunset", "silver", "blue", "pink", "black"),
             new Section("Home screen", "n10_home_", "aqua", "sunset", "silver", "blue", "pink", "black")),
+        new Phone("s20", "Galaxy S20",
+            new Section("Wallpapers", "s20_home_", "bubbles", "lilac", "lilac_light", "blue", "blue_light",
+                    "pink", "pink_light", "bubbles_2", "bubbles_3"),
+            new Section("DeX", "s20_dex_", "lilac", "blue", "pink", "bubbles")),
     };
 
     static String thumb(String name) {
