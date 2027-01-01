@@ -20,7 +20,7 @@ android {
         }
         small {
             dimension 'pictures'
-            buildConfigField 'String', 'PACKS_URL', "\"${project.findProperty('packsUrl') ?: 'https://example.invalid/'}\""
+            buildConfigField 'String', 'PACKS_URL', "\"${project.findProperty('packsUrl') ?: 'https://github.com/Wiertelus-and-Jey-Projects/8895_9810-wallpapers/releases/download/packs/'}\""
         }
     }
     sourceSets { full { assets.srcDir layout.buildDirectory.dir('bundled').get().asFile } }

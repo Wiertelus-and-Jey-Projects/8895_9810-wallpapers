@@ -29,13 +29,13 @@ Needs JDK 17 or newer and the Android SDK (platform 36). Set `ANDROID_HOME`, the
 
 The APK is in `app/build/outputs/apk/full/release/`. The signing key `app/shared.keystore` is in the repo on purpose, so everybody's builds can update each other. If this repo or the app ever becomes public, make a new private key first.
 
-### Small version with downloads (not in use yet)
+### Small version with downloads
 
-`small` is the same app with 1.4 MB. It loads the pictures of a phone when somebody wants them, and checks them with the hashes in `packs.json`. It needs a public place for the packs:
+`small` is the same app without the pictures. It loads the pictures of a phone when somebody wants them, and checks them with the hashes in `packs.json`. The packs are the files of the GitHub release `packs`; their names hold their hash, so new packs never break older apps.
 
 1. `python3 tools/packs.py` after every change in `packs/`. It writes the zips to `build/packs/`
-2. Put these zips on a server
-3. `./gradlew assembleSmallRelease -PpacksUrl=https://server/folder/`
+2. `gh release upload packs build/packs/*.zip --clobber`
+3. `./gradlew assembleSmallRelease` (another place: `-PpacksUrl=https://server/folder/`)
 
 ## Where the pictures come from
 
@@ -70,7 +70,9 @@ The Note 8 code is not in the APK but in `oat/arm64/SystemUI.vdex`. `vdexExtract
 
 The S10+ animated ones (`S10Live.java`) reproduce Samsung's `TiltColorController` effect: enter animation (hue, saturation, scale, alpha) on wake to the lock screen and gyroscope-driven hue shift and pan. Mix cycles through `s10_extra_1..10` on each wake.
 
-The Note 10+ ones are videos, 15 seconds forward and the same backward. `N10Live.java` plays them through a `SurfaceTexture` so they can turn 90° on wide screens and apply the dark edition shader. The silver one was made smaller with `tools/video.py`; the black one is the original file, because it did not get smaller.
+Note 10 Reimagined (`N10ReLive.java`, `n10re_scene_frag.glsl`) is new: raymarched 3D glass, drawn live. The original Note 10+ videos are no longer in the app.
+
+S20 Reimagined is new too, made from the WebGL demos in `tools/s20/`. The petals (`PetalField.kt`, `PetalRenderer.kt`, `s20_petal_*.glsl`) are `petals.html` ported 1:1 and drawn live; the same seed gives the same petals as the script. The bubbles are ray traced, too slow for a phone, so `tools/s20/render.sh` renders a 20 second loop on the PC's GPU. Each frame holds the front glass, its alpha and the blurred back bubbles; `BubbleScene.java` puts them together so the layers can move apart when the phone tilts.
 
 ## Adding a picture
 

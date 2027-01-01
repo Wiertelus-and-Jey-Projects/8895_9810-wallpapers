@@ -1,0 +1,145 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no"><title>Bubbles</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none}canvas{position:fixed;inset:0;margin:auto;height:100%;max-width:100%;object-fit:contain}
+#b{position:fixed;left:0;right:0;bottom:14px;text-align:center;font:14px sans-serif}button{font:inherit;margin:3px;padding:8px 14px;border:0;border-radius:18px;background:#4448;color:#fff}#i{color:#fff;text-shadow:0 0 4px #000;margin-top:4px;white-space:pre-wrap}</style>
+<canvas id=c></canvas><div id=b><button id=bc>Style</button><button id=bs>Seed</button><button id=br>Size</button><button id=bq>Quality</button><div id=i></div></div>
+<script id=fs type=x>#version 300 es
+// Real ray tracing of solid glass balls. Balls of one layer that overlap are one piece of glass.
+// The light comes only from a few studio softboxes around the scene, which the camera never sees directly.
+precision highp float; precision highp int;
+in vec2 uv; out vec4 o;
+uniform vec2 uRes; uniform int uN, uNA, uS; uniform vec4 uB[40];   // balls: centre, radius
+uniform vec4 uP[40];                                             // dispersion, tint amount, -, -
+uniform vec4 uA[24];                                             // small air bubbles inside the glass
+uniform vec3 uLd[6], uLc[6]; uniform vec4 uLs[6];                 // softboxes: direction, colour, half size x, y, softness, roll
+uniform vec3 uTint, uAmb, uBg; uniform float uIor, uZb, uHasB, uCap; uniform sampler2D uBack;
+const float D=4.0;                                               // camera distance
+vec3 env(vec3 d){
+    vec3 c=uAmb*(0.5+0.5*d.y);
+    for(int i=0;i<6;i++){ vec3 z=uLd[i]; float k=dot(d,z); if(k<0.05) continue;
+        vec3 x=normalize(cross(vec3(0.0,1.0,0.001),z)), y=cross(z,x); vec4 s=uLs[i];
+        vec2 q=vec2(dot(d,x),dot(d,y))/k; float cr=cos(s.w), sr=sin(s.w); q=mat2(cr,-sr,sr,cr)*q;
+        vec2 e=abs(q)-s.xy+min(s.x,s.y)*0.6; float b=length(max(e,0.0))-min(s.x,s.y)*0.6;     // rounded box
+        c+=uLc[i]*(1.0-smoothstep(-s.z,s.z,b))*(1.0-0.55*clamp(length(q/s.xy)*0.7,0.0,1.0)); }
+    return c; }
+vec3 away(vec3 p, vec3 d){                                       // light arriving from direction d: softboxes plus the picture behind this layer
+    vec3 c=env(d);
+    if(d.z<-0.03){ vec3 b=uBg;
+        if(uHasB>0.5){ vec3 q=p+d*((p.z-uZb)/-d.z); vec2 u=q.xy*D/(D-q.z)*vec2(1.0,uRes.x/uRes.y)+0.5; vec2 m=smoothstep(vec2(-0.02),vec2(0.05),u)*smoothstep(vec2(1.02),vec2(0.95),u); vec4 t=texture(uBack,u); b=mix(uBg,t.rgb+uBg*(1.0-t.a),m.x*m.y); }
+        c+=b; }
+    return c; }
+float enter(vec3 p, vec3 d, out int id){ float t=1e9; id=-1;
+    for(int i=0;i<uN;i++){ vec3 c=p-uB[i].xyz; float b=dot(c,d), h=b*b-dot(c,c)+uB[i].w*uB[i].w; if(h<0.0) continue; float s=-b-sqrt(h); if(s>1e-4&&s<t){ t=s; id=i; } }
+    return t; }
+float leave(vec3 p, vec3 d, out int id){ float t=1e-4; id=-1;      // follow the ray through overlapping balls until it is really outside
+    for(int k=0;k<4;k++){ float t0=t; for(int i=0;i<uN;i++){ vec3 c=p-uB[i].xyz; float b=dot(c,d), h=b*b-dot(c,c)+uB[i].w*uB[i].w; if(h<0.0) continue; h=sqrt(h); if(-b-h<=t&&-b+h>t){ t=-b+h; id=i; } } if(t==t0) break; }
+    return t; }
+float air(vec3 p, vec3 d, float m, out int id){ float t=m; id=-1;
+    for(int i=0;i<uNA;i++){ vec3 c=p-uA[i].xyz; float b=dot(c,d), h=b*b-dot(c,c)+uA[i].w*uA[i].w; if(h<0.0) continue; float s=-b-sqrt(h); if(s>1e-4&&s<t){ t=s; id=i; } }
+    return t; }
+float fres(float c, float n){ float g=sqrt(max(n*n-1.0+c*c,0.0)); float a=(g-c)/(g+c), b=(c*(g+c)-1.0)/(c*(g-c)+1.0); return 0.5*a*a*(1.0+b*b); }
+vec3 glass(vec3 p, vec3 d, int id, float n){                       // p = point on ball id, ray d still outside
+    vec3 col=vec3(0.0), th=vec3(1.0); bool in_=false;
+    for(int e=0;e<12;e++){
+        if(!in_){ vec3 N=(p-uB[id].xyz)/uB[id].w; float c=max(-dot(N,d),0.0), F=fres(c,n);
+            col+=th*F*env(reflect(d,N)); th*=1.0-F; d=refract(d,N,1.0/n); in_=true; }
+        else{ int j,a; float t=leave(p,d,j); float ta=air(p,d,t,a);
+            if(a>=0){ p+=d*ta; vec3 N=(p-uA[a].xyz)/uA[a].w; vec3 r=refract(d,N,n);          // glass into an air bubble and out again
+                if(dot(r,r)<0.5){ d=reflect(d,N); }
+                else{ float F=fres(-dot(r,N)*-1.0<0.0?-dot(r,N):0.0,n); th*=1.0-F; p+=r*(-2.0*dot(r,N)*uA[a].w); N=(p-uA[a].xyz)/uA[a].w; d=refract(r,-N,1.0/n); p+=d*2e-4; }
+                continue; }
+            if(j<0){ col+=th*away(p,d); return col; }
+            p+=d*t; th*=exp(-uTint*t*uP[j].y); vec3 N=(p-uB[j].xyz)/uB[j].w; vec3 r=refract(d,-N,n);
+            if(dot(r,r)<0.5){ d=reflect(d,N); p-=N*1e-4; th*=0.72; }                                       // total reflection, stays inside
+            else{ float F=fres(dot(r,N),n); th*=1.0-F; d=r; in_=false; int k; float s=enter(p+N*1e-4,d,k); if(k<0){ col+=th*away(p,d); return col; } p+=N*1e-4+d*s; id=k; } }
+        if(max(th.r,max(th.g,th.b))<0.01) break; }
+    return col; }
+vec3 hue(float x){ return clamp(vec3(1.5-abs(4.0*x-0.55),1.5-abs(4.0*x-2.0),1.5-abs(4.0*x-3.45)),0.0,1.0); }
+void main(){
+    vec4 s=vec4(0.0);
+    for(int i=0;i<uS;i++){ vec2 j=fract(vec2(0.7548777,0.5698403)*float(i)+0.5)-0.5;
+        vec2 q=(gl_FragCoord.xy+j)/uRes-0.5; q.y*=uRes.y/uRes.x;
+        vec3 ro=vec3(0.0,0.0,D), rd=normalize(vec3(q,-D)); int id; float t=enter(ro,rd,id); if(id<0) continue;
+        vec3 p=ro+rd*t, c; float dp=uP[id].x;
+        if(dp>0.0){ c=vec3(0.0); vec3 w=vec3(0.0); int M=uS>4?9:uS>1?12:6; for(int k=0;k<M;k++){ float x=(float(k)+fract(float(i)*0.618+0.5))/float(M); vec3 h=hue(x); w+=h; c+=h*glass(p,rd,id,uIor+dp*(x-0.5)); } c/=w; }
+        else c=glass(p,rd,id,uIor);
+        c=min(c,vec3(uCap)); s+=vec4(c/(1.0+c*0.16),1.0); }
+    o=s/float(uS);
+}
+</script><script>
+const I=document.getElementById('i'),cv=document.getElementById('c'),Q=new URLSearchParams(location.search),T=id=>document.getElementById(id).textContent.trim();
+// softbox: direction xyz, brightness, half width, half height, softness, roll, colour number
+const LIGHTS=[[.05,.86,-.50,2.7,.85,.34,.24,0,0],[-.50,.42,.76,12,.085,.60,.06,-.42,1],[.80,-.05,.60,3.6,.40,.60,.14,0,2],[.90,.05,-.42,2.3,.30,1.0,.16,0,2],[-.34,.93,-.02,6,.16,.13,.08,0,1],[-.92,-.1,-.36,1.1,.22,.8,.14,0,0]];
+// style: light colours 0..2, background, ambient, tint (what the glass swallows), dispersion, share of rainbow balls
+const ST=[{n:'Clear',c:['ffffff','ffffff','ffffff'],bg:'000000',am:'000000',ti:[0,0,0],d:.17,k:.3},
+ {n:'Prism',c:['ffffff','ffffff','ffffff'],bg:'000000',am:'000000',ti:[0,0,0],d:.24,k:1},
+ {n:'Neon',c:['ff2f8e','45c8ff','7a3cff'],bg:'020108',am:'04020c',ti:[0,0,0],d:.14,k:.3},
+ {n:'Amber',c:['ffb35a','fff0d0','ff6a20'],bg:'050201',am:'080301',ti:[.4,1.6,4.5],d:.12,k:.2},
+ {n:'Deep sea',c:['5ff0e0','d8fff8','2f6cff'],bg:'00060c',am:'010a12',ti:[4.5,1.0,.6],d:.14,k:.25},
+ {n:'Ice',c:['ffffff','ffffff','e6f0ff'],bg:'dfe6ee',am:'707c8c',ti:[.9,.35,.1],d:.12,k:.3}];
+(async()=>{try{
+const g=cv.getContext('webgl2',{alpha:false,antialias:false,depth:false,preserveDrawingBuffer:!!Q.get('f')});if(!g)throw 'This browser has no WebGL2';
+const HF=g.getExtension('EXT_color_buffer_float')||g.getExtension('EXT_color_buffer_half_float');
+const sh=(t,s)=>{const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS))throw g.getShaderInfoLog(x);return x};
+const FV='#version 300 es\nout vec2 uv;void main(){uv=vec2(gl_VertexID==1?2:0,gl_VertexID==2?2:0);gl_Position=vec4(uv*2.-1.,0,1);}';
+const prog=f=>{const p=g.createProgram();g.attachShader(p,sh(g.VERTEX_SHADER,FV));g.attachShader(p,sh(g.FRAGMENT_SHADER,f));g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw g.getProgramInfoLog(p);const c={};return{p,u:n=>n in c?c[n]:c[n]=g.getUniformLocation(p,n)}};
+const PT=prog(T('fs'));
+// lens blur: even disc, like a camera
+const PB=prog('#version 300 es\nprecision highp float;in vec2 uv;uniform sampler2D t;uniform vec2 d;out vec4 o;void main(){vec4 s=vec4(0);for(int i=0;i<48;i++){float k=float(i)+.5,a=k*2.39996;s+=texture(t,uv+d*sqrt(k/48.)*vec2(cos(a),sin(a)));}o=s/48.;}');
+const PC=prog('#version 300 es\nprecision highp float;in vec2 uv;uniform sampler2D t;out vec4 o;void main(){o=texture(t,uv);}');
+const PF=prog('#version 300 es\nprecision highp float;in vec2 uv;uniform sampler2D t;out vec4 o;float h(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}void main(){vec3 c=texture(t,uv).rgb;o=vec4(pow(clamp(c,0.,1.),vec3(1./2.2))+(h(gl_FragCoord.xy)-.5)/255.,1);}');
+const fbo=(w,h)=>{const t=g.createTexture(),f=g.createFramebuffer();g.bindTexture(g.TEXTURE_2D,t);g.texStorage2D(g.TEXTURE_2D,1,HF?g.RGBA16F:g.RGBA8,w,h);for(const k of[g.TEXTURE_MIN_FILTER,g.TEXTURE_MAG_FILTER])g.texParameteri(g.TEXTURE_2D,k,g.LINEAR);for(const k of[g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,k,g.CLAMP_TO_EDGE);g.bindFramebuffer(g.FRAMEBUFFER,f);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,t,0);return{t,f,w,h}};
+let R=[],z=0,qual=+(Q.get('q')||1);const sizes=Q.get('w')?[[+Q.get('w'),+Q.get('h')]]:[[1080,2400],[1440,3200],[720,1600]],SPP=[1,2,4,8,16];
+const size=()=>{[cv.width,cv.height]=sizes[z];for(const k of R){g.deleteTexture(k.t);g.deleteFramebuffer(k.f)}const w=cv.width,h=cv.height,a=h/w,f=n=>fbo(n,Math.round(n*a));R=[f(w>>2),f(w>>2),f(w>>1),f(w>>1),f(w),f(w)]};size();   // small a/b, half a/b, full a/b
+const hex=h=>[0,2,4].map(i=>(parseInt(h.substr(i,2),16)/255)**2.2),nrm=a=>{const l=Math.hypot(...a);return a.map(x=>x/l)};
+let seed=+(Q.get('seed')||1),st=+(Q.get('p')||0),LY;
+const LOOP=20,TAU=Math.PI*2;
+// layers from back to front: centre, extent, ball count, radius range, blur in picture widths, buffer
+const DEF=[{c:[-.12,-.90,-1.7],e:[.46,.24,.2],n:11,r:[.13,.21],b:.032},{c:[-.20,-.10,-.85],e:[.22,.52,.2],n:16,r:[.10,.18],b:.014},{c:[.27,-.10,0],e:[.29,.50,.24],n:21,r:[.11,.215],b:0},{c:[.42,.27,.75],e:[.17,.14,.1],n:3,r:[.15,.19],b:.012}];
+const build=()=>{let s=seed*7919+13;const Rn=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296},J=k=>(Rn()*2-1)*k;
+ LY=DEF.map((d,L)=>{const B=[],c=d.c.map((x,i)=>x+(seed==1?0:J([.10,.14,0][i])));
+  for(let tr=0;B.length<d.n&&tr<4000;tr++){const r=d.r[0]+(d.r[1]-d.r[0])*Rn()**1.3;if(!B.length){B.push({p:[0,0,0],r:d.r[1]});continue}
+   const o=B[Rn()*B.length|0],v=nrm([J(1),J(1),J(1)]),k=(o.r+r)*(.56+Rn()*.18),p=o.p.map((x,i)=>x+v[i]*k);
+   if(p.some((x,i)=>Math.abs(x)>d.e[i])||B.some(q=>q!=o&&Math.hypot(...q.p.map((x,i)=>x-p[i]))<(q.r+r)*.52))continue;B.push({p,r})}
+  B.forEach((b,i)=>{b.h=Rn();b.a=Rn()*TAU;b.m=.006+Rn()*.008});
+  const A=[];if(L==2)for(let i=0;i<4;i++){const o=B[Rn()*B.length|0];let v=nrm([J(1),J(1),.4+Rn()]),r=.011;for(let k=0;k<5;k++){A.push({o,v:v.map(x=>x*(o.r-.016-r)),r});v=nrm(v.map(x=>x+J(.16)));r=.004+Rn()*.008}}
+  // free bubbles: rise through the picture, whole number of trips per loop so the loop closes
+  const F=L==2?[[-.27,.118,1,.60],[-.05,.030,2,.1],[-.38,.045,1,.15],[.05,.022,2,.7],[.36,.05,1,.88]].map(f=>({x:f[0]+J(seed==1?0:.1),r:f[1],k:f[2],o:f[3]+(seed==1?0:Rn()),a:Rn()*TAU,h:1})):[];
+  if(F.length){const o=F[0];for(let i=0;i<7;i++){const a=2.2+i*.32;A.push({f:o,v:[Math.cos(a)*.082,Math.sin(a)*.082,.03+J(.02)],r:.006+Rn()*.007})}}
+  return{...d,c,B,A,F}})};build();
+const touch=[0,0,0],tv={on:0};
+const place=(l,L,t)=>{const w=TAU*t/LOOP,S=ST[st],ya=.42*Math.sin(w+L*.9),xa=.16*Math.sin(w+1+L),cy=Math.cos(ya),sy=Math.sin(ya),cx=Math.cos(xa),sx=Math.sin(xa),ox=l.c[0]+.05*Math.sin(w+L*2),oy=l.c[1]+.07*Math.cos(w+L*1.3),b=[],p=[],a=[];
+ const rot=v=>{const x=v[0]*cy+v[2]*sy,z=-v[0]*sy+v[2]*cy;return[x,v[1]*cx-z*sx,v[1]*sx+z*cx]};
+ const push=q=>{const k=4/(4-q[2]),dx=q[0]*k-touch[0],dy=q[1]*k-touch[1],d=Math.hypot(dx,dy)+1e-4,f=touch[2]*.13*Math.exp(-d*d*9);q[0]+=dx/d*f;q[1]+=dy/d*f;return q};
+ for(const o of l.B){const q=rot(o.p);o.w=push([ox+q[0]+o.m*Math.sin(w*2+o.a),oy+q[1]+o.m*Math.cos(w*3+o.a),l.c[2]+q[2]]);b.push(...o.w,o.r);p.push(o.h<S.k?S.d*(.5+.5*o.h/S.k):0,1,0,0)}
+ for(const f of l.F){const y=((t/LOOP*f.k+f.o)%1+1)%1;f.w=push([f.x+.025*Math.sin(w*2+f.a),-1.4+2.8*y,.45]);b.push(...f.w,f.r);p.push(f.r>.1?S.d*.2:0,1,0,0)}
+ for(const o of l.A){const c=(o.f||o.o).w,q=o.f?o.v:rot(o.v);a.push(c[0]+q[0],c[1]+q[1],c[2]+q[2],o.r)}
+ return{b,p,a}};
+const E=g.createVertexArray();let big=null;
+const full=(P,src,dst,blend)=>{g.useProgram(P.p);g.bindFramebuffer(g.FRAMEBUFFER,dst?dst.f:null);g.viewport(0,0,dst?dst.w:cv.width,dst?dst.h:cv.height);g.bindTexture(g.TEXTURE_2D,src.t);if(blend){g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA)}g.drawArrays(g.TRIANGLES,0,3);g.disable(g.BLEND)};
+const draw=t=>{const S=ST[st],cs=S.c.map(hex),bg=hex(S.bg);g.bindVertexArray(E);g.activeTexture(g.TEXTURE0);
+ g.useProgram(PT.p);g.uniform3fv(PT.u('uLd'),LIGHTS.flatMap(l=>nrm(l.slice(0,3))));g.uniform3fv(PT.u('uLc'),LIGHTS.flatMap(l=>cs[l[8]].map(x=>x*l[3])));g.uniform4fv(PT.u('uLs'),LIGHTS.flatMap(l=>l.slice(4,8)));
+ g.uniform3fv(PT.u('uTint'),S.ti.map(x=>x*1.6));g.uniform3fv(PT.u('uAmb'),hex(S.am));g.uniform3fv(PT.u('uBg'),bg);g.uniform1f(PT.u('uIor'),1.45);g.uniform1i(PT.u('uBack'),0);
+ let A=R[4],B=R[5];g.bindFramebuffer(g.FRAMEBUFFER,A.f);g.clearColor(...bg,1);g.clear(g.COLOR_BUFFER_BIT);
+ LY.forEach((l,L)=>{const q=place(l,L,t),sharp=!l.b,hi=qual>2,r=sharp?B:l.b>.02?R[0]:hi?R[2]:R[0],r2=l.b>.02||!hi?R[1]:R[3];
+  g.useProgram(PT.p);g.bindFramebuffer(g.FRAMEBUFFER,r.f);g.viewport(0,0,r.w,r.h);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT);g.bindTexture(g.TEXTURE_2D,A.t);
+  g.uniform2f(PT.u('uRes'),r.w,r.h);g.uniform1i(PT.u('uN'),q.b.length/4);g.uniform1i(PT.u('uNA'),q.a.length/4);g.uniform4fv(PT.u('uB'),q.b);g.uniform4fv(PT.u('uP'),q.p);if(q.a.length)g.uniform4fv(PT.u('uA'),q.a);
+  g.uniform1f(PT.u('uHasB'),L?1:0);g.uniform1f(PT.u('uZb'),L?DEF[L-1].c[2]:0);g.uniform1f(PT.u('uCap'),sharp?6:3);g.uniform1i(PT.u('uS'),sharp?SPP[qual]:hi?4:1);
+  if(sharp&&Q.get('f')){g.enable(g.SCISSOR_TEST);const n=qual>2?16:1;for(let i=0;i<n;i++){g.scissor(0,Math.floor(r.h*i/n),r.w,Math.ceil(r.h/n)+1);g.drawArrays(g.TRIANGLES,0,3);g.flush()}g.disable(g.SCISSOR_TEST)}else g.drawArrays(g.TRIANGLES,0,3);
+  let src=r;if(l.b){g.useProgram(PB.p);g.uniform2f(PB.u('d'),l.b,l.b*cv.width/cv.height);full(PB,r,r2);g.useProgram(PB.p);g.uniform2f(PB.u('d'),l.b*.25,l.b*.25*cv.width/cv.height);full(PB,r2,r);src=r}
+  // paint the layer over the picture so far
+  full(PC,src,A,true)});
+ full(PF,A,null)};
+if(Q.get('f')){const one=new Uint8Array(4),log=s=>fetch('/log',{method:'POST',body:s});const sync=()=>g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,one);draw(1);sync();
+ const nT=qual>2?4:30,a=performance.now();for(let i=0;i<nT;i++){draw(i*.7);sync()}await log('ms '+((performance.now()-a)/nT).toFixed(2)+' '+cv.width+' q'+qual+' balls '+LY.map(l=>l.B.length)+' err '+g.getError());
+ let out=0;const fps=+(Q.get('r')||60);
+ for(const s of Q.get('f').split(',')){if(s[0]=='p'){st=+s.slice(1);continue}if(s[0]=='s'){seed=+s.slice(1);build();continue}
+  const q=s.split('-').map(Number);for(let k=q[0];k<=(q[1]??q[0]);k++){draw(k/fps);await fetch('/f?'+(q.length>1?k:out++),{method:'POST',body:await new Promise(r=>cv.toBlob(r,Q.get('j')?'image/jpeg':'image/png',.97))})}}
+ await fetch('/done',{method:'POST',body:''});return}
+const at=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width-.5,(.5-(e.clientY-r.top)/r.height)*r.height/r.width]};
+cv.onpointerdown=cv.onpointermove=e=>{if(e.type=='pointermove'&&!e.buttons)return;[touch[0],touch[1]]=at(e);tv.on=1};window.onpointerup=window.onpointercancel=()=>tv.on=0;
+bc.onclick=()=>st=(st+1)%ST.length;bs.onclick=()=>{seed++;build()};br.onclick=()=>{z=(z+1)%sizes.length;size()};bq.onclick=()=>qual=(qual+1)%4;
+let n=0,l=performance.now(),pt=l,vel=0;const t0=l;
+const f=()=>{const t=performance.now(),dt=Math.min((t-pt)/1000,.05);pt=t;vel+=((tv.on-touch[2])*60-vel*6)*dt;touch[2]+=vel*dt;
+ draw((t-t0)/1000);n++;if(t-l>1000){I.textContent=Math.round(n*1000/(t-l))+' fps · '+cv.width+'x'+cv.height+' · '+ST[st].n+' · seed '+seed+' · quality '+(qual+1)+'/4';n=0;l=t}requestAnimationFrame(f)};f();
+}catch(e){I.textContent='Error: '+e;if(Q.get('f')){await fetch('/log',{method:'POST',body:'ERR '+e});await fetch('/done',{method:'POST',body:''})}}})()
+</script>

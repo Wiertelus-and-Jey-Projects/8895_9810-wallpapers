@@ -1,0 +1,225 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no"><title>Petals</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none}canvas{position:fixed;inset:0;margin:auto;height:100%;max-width:100%;object-fit:contain}
+#b{position:fixed;left:0;right:0;bottom:14px;text-align:center;font:14px sans-serif}button{font:inherit;margin:3px;padding:8px 14px;border:0;border-radius:18px;background:#0008;color:#fff}#i{color:#fff;text-shadow:0 0 4px #000;margin-top:4px;white-space:pre-wrap}</style>
+<canvas id=c></canvas><div id=b><button id=bc>Colour</button><button id=bs>Seed</button><button id=br>Size</button><div id=i></div></div>
+<script id=vs type=x>#version 300 es
+// One petal, drawn thousands of times. aG = position on the petal: x across (-1..1), y along (0 root .. 1 tip).
+precision highp float;
+layout(location=0) in vec2 aG;
+layout(location=1) in vec4 iP;   // root xyz, length
+layout(location=2) in vec4 iN;   // outward normal of the ball, random 0..1
+layout(location=3) in vec4 iT;   // direction the petal leans to, lean angle
+layout(location=4) in vec4 iC;   // colour slot A, slot B, mix, baked ambient shadow
+layout(location=5) in vec4 iS;   // width, bend, twist, random 0..1
+uniform mat4 uVP, uShadowVP; uniform float uTime, uMix; uniform vec3 uColA[11], uColB[11]; uniform vec4 uTouch; uniform vec3 uWave; uniform float uN;
+out vec3 vN, vCol, vW, vDeep; out vec2 vG; out float vAO, vR; out vec4 vSh;
+vec3 lin(vec3 c){ return c*c*(c*0.305+0.682)+c*0.0125; }
+void main(){
+    vec3 n=iN.xyz, t=iT.xyz; float r=iN.w, len=iP.w;
+    // wind: slow wave through the whole field plus a little of its own
+    float w=sin(uTime*0.55+iP.x*3.0-iP.y*2.2+iP.z*2.0)*0.085+sin(uTime*0.9+r*6.283)*0.035;
+    float lean=iT.w+w;
+    // finger pushes petals away
+    vec2 d=iP.xy-uTouch.xy; float k=iS.x>0.045?0.0:uTouch.z*exp(-dot(d,d)*38.0);   // big dark filling petals stay put
+    vec3 push=vec3(normalize(d+1e-4),0.0); push-=n*dot(push,n);
+    t=normalize(t+push*k*2.2); t=normalize(t-n*dot(t,n)); lean+=k*0.45;
+    float bend=iS.y, v=aG.y, a1=lean+bend*v;
+    vec3 P=(n*(sin(a1)-sin(lean))+t*(cos(lean)-cos(a1)))/bend*len;      // arc, bending outwards
+    vec3 T=n*cos(a1)+t*sin(a1), N=n*sin(a1)-t*cos(a1), S=cross(T,N);
+    float tw=iS.z*v, ct=cos(tw), st=sin(tw); vec3 S2=S*ct+N*st; N=N*ct-S*st; S=S2;
+    float tip=clamp((v-0.72)/0.28,0.0,1.0);
+    float wid=mix(0.62,1.0,smoothstep(0.0,0.75,v))*sqrt(max(1.0-tip*tip*0.985,0.0));
+    float x=aG.x*wid*iS.x, cup=(0.10+0.16*iS.w)*(1.0-0.5*v);
+    P+=S*x+N*(cup*x*x/iS.x);
+    float rip=sin(v*5.0+r*20.0)*0.025*aG.x; P+=N*rip*iS.x;
+    vN=normalize(N-S*(2.0*cup*x/iS.x+rip*1.3)); vG=vec2(aG.x*wid,v);
+    vec3 W=iP.xyz+P; vW=W; vR=r;
+    float m=clamp(uMix*2.2-length(iP.xy-uWave.xy)*0.55-r*0.25,0.0,1.0); m=m*m*(3.0-2.0*m);   // new colours spread out from uWave
+    int A=int(iC.x), B=int(iC.y);
+    vec3 col=mix(mix(lin(uColA[A]),lin(uColB[A]),m),mix(lin(uColA[B]),lin(uColB[B]),m),iC.z);
+    col*=0.90+0.20*iS.w;
+    vDeep=mix(lin(uColA[10]),lin(uColB[10]),m);
+    vCol=col; vAO=iC.w; vSh=uShadowVP*vec4(W+vN*0.004,1.0);
+    gl_Position=uVP*vec4(W,1.0);
+    // No clipping: front petals are stored sorted front to back (see order() in the script) and each one gets its
+    // own thin slice of the depth buffer. So a petal is always completely in front of or behind its neighbour.
+    if(uN>0.0) gl_Position.z=((float(gl_InstanceID)+0.5-clamp((W.z-iP.z)*1.3,-0.45,0.45))/uN*2.0-1.0)*0.99;
+}
+</script><script id=fs type=x>#version 300 es
+precision highp float; precision highp sampler2DShadow;
+in vec3 vN, vCol, vW, vDeep; in vec2 vG; in float vAO, vR; in vec4 vSh;
+uniform sampler2DShadow uShadow; uniform vec3 uL, uBgA, uBgB; uniform float uMix, uUseSh, uNight; uniform vec2 uRes;
+out vec4 o;
+float h1(float n){ return fract(sin(n)*43758.5453); }
+float n1(float x){ float i=floor(x),f=x-i; f=f*f*(3.0-2.0*f); return mix(h1(i),h1(i+1.0),f); }
+vec3 lin(vec3 c){ return c*c*(c*0.305+0.682)+c*0.0125; }
+void main(){
+    vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N;
+    float x=vG.x, v=vG.y;
+    // fine veins along the petal, faded out when they get smaller than a pixel
+    float q=x*17.0+vR*50.0+0.6*sin(v*5.0+vR*9.0), fw=fwidth(q);
+    float ve=(n1(q)*0.7+n1(q*2.3)*0.3-0.5)*clamp(1.3-fw*1.1,0.0,1.0);
+    float sh=1.0;
+    if(uUseSh>0.5){ vec3 s=vSh.xyz*0.5+0.5; s.z-=0.0030; sh=0.0;
+        float a=6.283*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715)))); mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a))*(7.0/1024.0);
+        for(int i=0;i<8;i++){ float k=float(i)+0.5,b=k*2.39996; sh+=texture(uShadow,vec3(s.xy+R*(vec2(cos(b),sin(b))*sqrt(k/8.0)),s.z)); } sh*=0.125; }
+    float nl=dot(N,uL), dif=smoothstep(-0.25,1.0,nl);             // very soft light, like paper
+    float root=smoothstep(0.0,0.95,v);
+    float ao=vAO*(0.30+0.70*root);
+    vec3 alb=vCol*(1.0+0.38*ve);
+    float li=ao*(0.22+0.88*mix(0.18,1.0,sh)*dif);
+    vec3 deep=vDeep*(0.30+0.70*alb)+alb*alb*0.06;                   // shadows go to the palette's own dark colour, never grey
+    vec3 c=mix(deep,alb*(0.44+0.82*li),smoothstep(0.02,0.74,li));
+    c+=alb*0.10*smoothstep(0.80,1.0,v)*li;                        // slightly lighter tips
+    c=max(mix(vec3(dot(c,vec3(0.3,0.6,0.1))),c,1.38),0.0);          // richer mid tones, like the original
+    vec3 bg=lin(mix(uBgA,uBgB,clamp(uMix*1.3-0.15,0.0,1.0)));
+    float fog=clamp(-(vW.z+0.32)*0.46+smoothstep(0.10,1.05,vW.y)*0.40,0.0,1.0); fog=fog*fog*(3.0-2.0*fog);
+    c=mix(c,bg,fog*0.97);
+    c=c*1.06/(1.0+0.10*c);
+    o=vec4(pow(c,vec3(1.0/2.2)),1.0);
+}
+</script><script>
+const I=document.getElementById('i'),cv=document.getElementById('c'),Q=new URLSearchParams(location.search),T=id=>document.getElementById(id).textContent.trim();
+// slots: 0 hero core 1 hero edge 2 dark mid 3 light mid 4 accent 5 ridge 6 front 7 pale front 8 cool 9 far
+const PAL=[
+ {n:'Violet',bg:'e7e4ee',c:['5c3bd0','6f1fb4','7d4390','c486c0','ab3ab6','c93a90','dabdf0','f2d0e8','7f9ae6','dccfe4','260b48']},
+ {n:'Lagoon',bg:'e1e6f0',c:['25b6d2','1257c6','17688a','5fb2bc','d9c84c','2f8fdc','a9def6','dcefd8','4fa6ba','bcdde0','00294a']},
+ {n:'Ember',bg:'efe0e4',c:['ff6c12','8b3cc4','7450a4','a98bcb','8a5dc2','e80c30','ff3c6c','f6d2e0','e88ea6','e6c6d6','4a0a30']},
+ {n:'Night',bg:'030306',c:['2a4cff','6a18d8','17256e','3a58b0','e0249a','8a1cff','4fb4ff','a8c8ff','10a0b8','1c2c60','02031c']},
+ {n:'Gold',bg:'f3ead9',c:['f2b632','c8741c','7a5a3c','cfae84','f6e0a0','b0482a','f2dcb4','fbf3e2','8fa08a','e8d8bc','3c1a10']},
+ {n:'Moss',bg:'0a0e0b',c:['a8d84a','2c8a4a','1e4a38','5c8f6a','f0e07a','2a7a70','bfe6a8','e6f4d2','4a90a0','2a4a3c','02150f']},
+ {n:'Mono',bg:'e8e8ea',c:['2a2a2e','18181b','55555a','a0a0a6','c9302c','3a3a40','d8d8dc','f2f2f4','88888e','d4d4d8','101018']}];
+// bumps in the petal landscape: x,y in pixels of a 720x1600 picture, depth, radius, pole(x,y,z) = the point the petals lean away from, petal size, core slot, edge slot, height
+const BALLS=[[235,845,0,142,.35,.05,1,1,0,1,.42],[95,960,0,120,.9,.7,.8,.9,1,3,0],[500,860,0,135,.5,.7,.9,.8,2,2,0],[660,930,0,120,.2,.9,.9,.85,3,2,0],[360,1000,0,100,-.3,.9,1,.8,2,3,-.1],[590,1030,0,110,-.5,.6,.9,.8,3,3,-.1],
+ [30,1110,0,140,.1,1.0,.7,.95,3,2,.05],[240,1120,0,125,.05,.95,.75,.95,4,1,.1],[425,1100,0,85,.1,.8,1,.85,8,8,0],[610,1170,0,150,1.3,1.0,.05,1.05,5,5,.15],[490,1270,0,120,1.0,.8,.6,1,6,5,.05],[690,1230,0,110,.3,.9,1,1.15,7,8,.1],[10,890,0,110,1.2,.8,.2,.9,1,2,0],
+ [110,1400,0,150,.25,.5,1,1.2,7,8,.1],[285,1470,0,150,.5,.8,.8,1.05,3,5,0],[585,1420,0,160,.3,.9,.8,1.1,6,3,.05],[20,1550,0,130,.5,.3,1,1.25,7,8,.1],[440,1400,0,110,-.5,.8,.9,1,3,6,-.1],[690,1560,0,140,-.4,.8,.9,1.1,6,3,.05],[440,1580,0,130,.4,.6,1,1.1,3,7,.05],[20,1270,0,100,.7,.8,.7,1,8,7,.05],[310,1290,0,110,.5,1.1,.5,.95,2,4,-.1],[150,1240,0,90,.7,.8,.7,.95,1,2,-.1],
+ [560,690,-.75,150,1.2,.9,.1,.9,2,1,9],[340,640,-.85,120,.3,.9,.9,.75,9,3,9],[330,530,-1.0,95,.2,.7,1,.75,9,8,9],[690,650,-.85,150,1.0,.8,.3,.8,8,2,9],[440,600,-.95,110,.8,.8,.6,.75,3,9,9],[440,730,-.6,120,.6,.9,.7,.85,2,2,9],[690,790,-.55,130,.4,.9,.8,.85,3,8,9],
+ [540,420,-1.5,175,.7,.8,.6,.85,9,3,9],[690,290,-1.7,165,.9,.7,.5,.85,4,9,9],[630,540,-1.35,140,.9,.8,.4,.85,3,5,9],[460,340,-1.6,105,.6,.8,.7,.85,9,3,9],[700,430,-1.5,120,.8,.8,.5,.85,5,9,9]];
+const ground=y=>.40-(y+1.1)*.45;   // the slope the front bumps sit on
+(async()=>{try{
+const g=cv.getContext('webgl2',{alpha:false,antialias:true,depth:true,preserveDrawingBuffer:!!Q.get('f')});if(!g)throw 'This browser has no WebGL2';
+const sh=(t,s)=>{const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS))throw g.getShaderInfoLog(x);return x};
+const prog=(v,f)=>{const p=g.createProgram();g.attachShader(p,sh(g.VERTEX_SHADER,v));g.attachShader(p,sh(g.FRAGMENT_SHADER,f));g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw g.getProgramInfoLog(p);const c={};return{p,u:n=>n in c?c[n]:c[n]=g.getUniformLocation(p,n)}};
+const PP=prog(T('vs'),T('fs')),PS=prog(T('vs'),'#version 300 es\nprecision lowp float;void main(){}');
+const FV='#version 300 es\nout vec2 uv;void main(){uv=vec2(gl_VertexID==1?2:0,gl_VertexID==2?2:0);gl_Position=vec4(uv*2.-1.,0,1);}';
+const PB=prog(FV,'#version 300 es\nprecision highp float;in vec2 uv;uniform sampler2D t;uniform vec2 d;out vec4 o;void main(){vec4 s=texture(t,uv)*.1964;s+=(texture(t,uv+d*1.41)+texture(t,uv-d*1.41))*.2969;s+=(texture(t,uv+d*3.29)+texture(t,uv-d*3.29))*.0945;s+=(texture(t,uv+d*5.18)+texture(t,uv-d*5.18))*.0104;o=s;}');
+const PC=prog(FV,'#version 300 es\nprecision highp float;in vec2 uv;uniform sampler2D t;out vec4 o;void main(){o=texture(t,uv);}');
+// petal mesh, two levels of detail
+const mesh=(nx,ny)=>{const v=[],ix=[];for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){const y=j/ny;v.push(i/nx*2-1,y<.5?y*1.44:.72+.28*Math.sin((y-.5)/.5*Math.PI/2))}for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i;ix.push(a,a+1,a+nx+1,a+1,a+nx+2,a+nx+1)}
+ const vb=g.createBuffer(),ib=g.createBuffer();g.bindVertexArray(null);g.bindBuffer(g.ARRAY_BUFFER,vb);g.bufferData(g.ARRAY_BUFFER,new Float32Array(v),g.STATIC_DRAW);g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,ib);g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(ix),g.STATIC_DRAW);return{vb,ib,n:ix.length}};
+const M=[mesh(2,8),mesh(2,5)];
+const nrm=a=>{const l=Math.hypot(...a);return a.map(x=>x/l)},dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],add=(a,b,k)=>a.map((x,i)=>x+b[i]*k);
+let groups=[],seed=+(Q.get('seed')||1),count=0;
+// Sort petals so that each one is completely above or below its neighbours: lay all petals on a grid, look which one is
+// on top in every cell, let the cells vote for each pair, then take petals from the top down.
+const order=P=>{const n=P.length,H=.0056,X0=-.66,Y0=-1.3,W=236,HH=268,NC=W*HH,cap=1<<22;let cC=new Int32Array(cap),cP=new Int32Array(cap),cZ=new Float32Array(cap),m=0;
+ const st=new Int32Array(NC).fill(-1),at=new Int32Array(NC),num=new Int32Array(NC);
+ for(let i=0;i<n;i++){const p=P[i],L=p[3],nx=p[4],ny=p[5],nz=p[6],r=p[7],tx=p[8],ty=p[9],tz=p[10],le=p[11],hw=p[16],be=p[17],tw=p[18],big=hw>.045,nv=Math.ceil(L/H*1.25),nu=Math.ceil(hw*2/H*1.25);
+  const sl=Math.sin(le),cl=Math.cos(le);
+  for(let j=0;j<=nv;j++){const v=j/nv,a=le+be*v,sa=Math.sin(a),ca=Math.cos(a),A=(sa-sl)/be*L,B=(cl-ca)/be*L;
+   const Tx=nx*ca+tx*sa,Ty=ny*ca+ty*sa,Tz=nz*ca+tz*sa;let Nx=nx*sa-tx*ca,Ny=ny*sa-ty*ca,Nz=nz*sa-tz*ca,Sx=Ty*Nz-Tz*Ny,Sy=Tz*Nx-Tx*Nz,Sz=Tx*Ny-Ty*Nx;
+   const c=Math.cos(tw*v),s=Math.sin(tw*v),Ux=Sx*c+Nx*s,Uy=Sy*c+Ny*s,Uz=Sz*c+Nz*s;Nx=Nx*c-Sx*s;Ny=Ny*c-Sy*s;Nz=Nz*c-Sz*s;
+   const tip=Math.max((v-.72)/.28,0),q=Math.min(v/.75,1),wd=(.62+.38*q*q*(3-2*q))*Math.sqrt(1-tip*tip*.985)*hw,cu=(.10+.16*p[19])*(1-.5*v)/hw,rp=Math.sin(v*5+r*20)*.025*hw;
+   for(let k=0;k<=nu;k++){const g=k/nu*2-1,x=g*wd,h=cu*x*x+rp*g,gx=(p[0]+nx*A+tx*B+Ux*x+Nx*h-X0)/H|0,gy=(p[1]+ny*A+ty*B+Uy*x+Ny*h-Y0)/H|0;if(gx<0||gy<0||gx>=W||gy>=HH)continue;
+    const z=p[2]+nz*A+tz*B+Uz*x+Nz*h,C=gy*W+gx;if(st[C]==i){if(z>cZ[at[C]])cZ[at[C]]=z;continue}if(m==cap)continue;st[C]=i;at[C]=m;cC[m]=C;cP[m]=i;cZ[m++]=z;num[C]++}}}
+ const s0=new Int32Array(NC+1);for(let i=0;i<NC;i++)s0[i+1]=s0[i]+num[i];const w=s0.slice(),l=new Int32Array(m);
+ for(let i=0;i<m;i++){let a=w[cC[i]]++,b=s0[cC[i]];while(a>b&&cZ[l[a-1]]<cZ[i]){l[a]=l[a-1];a--}l[a]=i}   // each cell: top to bottom
+ // petals that never reach the top three layers stay at the very back
+ const vis=new Uint8Array(n),vc=new Int32Array(n);for(let c=0;c<NC;c++)for(let i=s0[c];i<s0[c+1]&&i<s0[c]+3;i++)if(++vc[cP[l[i]]]>1)vis[cP[l[i]]]=1;
+ const E=1<<21,K=new Float64Array(E).fill(-1),V=new Int32Array(E),ks=[];
+ for(let c=0;c<NC;c++)for(let i=s0[c],d=0;i<s0[c+1]-1&&d<3;i++){if(!vis[cP[l[i]]])continue;d++;for(let j=i+1;j<s0[c+1];j++){let a=cP[l[i]],b=cP[l[j]],g=4-d;if(!vis[b])continue;if(a>b){const t=a;a=b;b=t;g=-g}const key=a*n+b;let h=Math.imul(a*73856093^b*19349663,0x9E3779B1)>>>11;while(K[h]!=-1&&K[h]!=key)h=h+1&E-1;if(K[h]==-1){K[h]=key;ks.push(h)}V[h]+=g}}
+ const deg=new Int32Array(n+1),ab=new Int32Array(n);for(const h of ks){const a=Math.floor(K[h]/n),b=K[h]-a*n;if(V[h]>0){deg[a+1]++;ab[b]+=V[h]}else if(V[h]<0){deg[b+1]++;ab[a]-=V[h]}}
+ for(let i=0;i<n;i++)deg[i+1]+=deg[i];const f=deg.slice(),to=new Int32Array(deg[n]),we=new Int32Array(deg[n]);
+ for(const h of ks){const a=Math.floor(K[h]/n),b=K[h]-a*n,v=V[h];if(v>0){to[f[a]]=b;we[f[a]++]=v}else if(v<0){to[f[b]]=a;we[f[b]++]=-v}}
+ // heap: fewest votes still above it first, then nearest
+ const hp=[],less=(a,b)=>a[0]<b[0]||a[0]==b[0]&&a[2]>b[2],push=x=>{let i=hp.length;hp.push(x);while(i){const q=i-1>>1;if(!less(x,hp[q]))break;hp[i]=hp[q];i=q}hp[i]=x},pop=()=>{const t=hp[0],x=hp.pop();if(hp.length){let i=0;for(;;){let c=2*i+1;if(c>=hp.length)break;if(c+1<hp.length&&less(hp[c+1],hp[c]))c++;if(!less(hp[c],x))break;hp[i]=hp[c];i=c}hp[i]=x}return t};
+ const done=new Uint8Array(n),o=[],back=[];for(let i=0;i<n;i++)if(vis[i])push([ab[i],i,P[i][2]]);else back.push(P[i]);let bad=0,all=0;
+ while(hp.length){const [a,i]=pop();if(done[i]||a!=ab[i])continue;done[i]=1;bad+=a;o.push(P[i]);for(let e=deg[i];e<deg[i+1];e++){all+=we[e];const t=to[e];if(!done[t]){ab[t]-=we[e];push([ab[t],t,P[t][2]])}}}
+ for(const p of back)o.push(p);order.info='hidden '+back.length+' entries '+m+' pairs '+ks.length+' votes ignored '+(bad/all*100).toFixed(2)+'%';return o};
+const build=()=>{let s=seed*7919+13;const R=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296},J=k=>(R()*2-1)*k;
+ const first=seed==1,B=BALLS.map(b=>{const x=b[0]/720-.5+(first?0:J(.08)),y=(800-b[1])/720+(first?0:J(.05)),r=b[3]/720*(first?1:1+J(.16)),g=b[10]<9?0:b[2]>-1.2?1:2,p=nrm([b[4]+(first?0:J(.5)),b[5]+(first?0:J(.4)),b[6]]);
+  return{x,y,z:g?b[2]:ground(y)+(b[10]-.38)*r,r,px:p[0],py:p[1],pz:p[2],s:b[7]*(first?1:1+J(.1)),a:b[8],b:b[9],g}});
+ const o1=J(3),o2=J(3),K=.05,GN=[0,.4104,.9119],F={f:0,n:[0,0,0],t:[0,0,0],b:null,c:null,wb:0,wc:0};
+ // distance to one connected hilly surface (smooth union of all bumps and the slope, plus soft noise).
+ // full: also the normal, the blended lean direction and the two strongest bumps
+ const field=(x,y,z,G,g,full)=>{let w=0,m=1e9;for(const o of G){const a=x-o.x,b=y-o.y,c=z-o.z;o.D=Math.sqrt(a*a+b*b+c*c);const d=o.D-o.r;if(d<m)m=d}
+  const pl=g?1e9:(z-ground(y))*GN[2];if(pl<m)m=pl;
+  let nx=0,ny=0,nz=0,tx=0,ty=0,tz=0,wb=0,wc=0,B1=null,B2=null;
+  for(const o of G){const q=(m-o.D+o.r)/K;if(q<-7)continue;const e=Math.exp(q);w+=e;if(!full)continue;const a=(x-o.x)/o.D,b=(y-o.y)/o.D,c=(z-o.z)/o.D,k=a*o.px+b*o.py+c*o.pz;nx+=a*e;ny+=b*e;nz+=c*e;tx+=(a*k-o.px)*e;ty+=(b*k-o.py)*e;tz+=(c*k-o.pz)*e;if(e>wb){wc=wb;B2=B1;wb=e;B1=o}else if(e>wc){wc=e;B2=o}}
+  let wp=0;if(!g){wp=Math.exp((m-pl)/K);w+=wp}
+  F.f=m-K*Math.log(w)-(g?.034:.016)*Math.sin(x*19+o1+y*7)*Math.sin(y*17+o2-x*5);
+  if(full){ny+=GN[1]*wp;nz+=GN[2]*wp;const l=Math.sqrt(nx*nx+ny*ny+nz*nz);F.n[0]=nx/l;F.n[1]=ny/l;F.n[2]=nz/l;const u=Math.sin(x*9+o1)*.8;tx+=(-.45+u)*wp*.6;ty+=-.9*wp*.6;tz+=.2*wp*.6;F.t[0]=tx/w;F.t[1]=ty/w;F.t[2]=tz/w;F.b=B1;F.c=B2;F.wb=wb;F.wc=wc;F.wp=wp}};
+ const out=[[],[],[]];
+ const put=(x,y,z,G,g,b,list)=>{                          // move a point onto the surface and grow a petal there
+  for(let k=0;k<3;k++){field(x,y,z,G,g,1);if(k==0&&b&&F.b!==b)return;x-=F.n[0]*F.f;y-=F.n[1]*F.f;z-=F.n[2]*F.f}
+  if(x<-.64||x>.64||y<-1.25)return;if(!g&&y>.02&&(!b||F.wp>F.wb))return;
+  field(x,y,z,G,g,1);if(b?(F.b!==b||F.wp>F.wb):F.wp<F.wb)return;
+  const N=[...F.n];if(N[2]<-.35)return;const b1=F.b||BB,b2=F.c,mixw=b2?F.wc/F.wb:0;let t=[...F.t];
+  t=add(t,N,-dot(t,N));const fl=Math.hypot(...t);if(fl<.35)t=add(t,[J(1),J(1),J(1)],.35);t=nrm(add(t,N,-dot(t,N)));t=nrm(add(t,cross(N,t),J(.34)));
+  let oc=0;for(const [h,a] of[[.05,.6],[.11,.8],[.22,.8]]){field(x+N[0]*h,y+N[1]*h,z+N[2]*h,G,g,0);oc+=Math.max(h-F.f,0)/h*a}
+  const pole=Math.acos(Math.min(Math.max(b1.px*N[0]+b1.py*N[1]+b1.pz*N[2],-1),1)),lean=.66+Math.min(pole*.26,.36)+J(.17),L=.095*b1.s;
+  const ao=Math.exp(-oc*1.5)*(.55+.45*(N[1]*.5+.5))*(g?1:b===B[0]?1:.60+Math.min(Math.max(-y-.34,0),.5)*.95);
+  const e=b&&(pole-.8)*1.2+J(.45)>0,nb=b2&&mixw+J(.5)>.5;        // colour: core, edge, or the neighbour's
+  list.push([x,y,z,L*(1+J(.2)),...N,R(),...t,lean,e?b1.b:b1.a,nb?b2.a:(e?b1.a:b1.b),nb?.3+R()*.5:R()*.22,Math.min(ao,1.1),L*(.222+J(.03)),.25+R()*.5,J(.3),R()])};
+ const BB={px:0,py:.5,pz:.86,s:.9,a:2,b:3};
+ for(const b of B){const G=B.filter(o=>o.g==b.g&&Math.hypot(o.x-b.x,o.y-b.y,o.z-b.z)<o.r+b.r+.3),n=Math.round(1750*(b.r/.2)**2/(b.s*b.s)*(b.g?.85:1)),list=[];
+  const ax=[b.px,b.py,b.pz],u=nrm(cross(Math.abs(ax[1])>.9?[1,0,0]:[0,1,0],ax)),w=cross(ax,u);
+  for(let i=0;i<n;i++){const z=1-(i+.5)/n*1.8,ph=i*2.399963+J(.25),q=Math.sqrt(Math.max(1-z*z,0)),c=q*Math.cos(ph),d=q*Math.sin(ph),N=[0,1,2].map(k=>ax[k]*z+u[k]*c+w[k]*d);if(N[2]<-.5)continue;
+   put(b.x+N[0]*b.r,b.y+N[1]*b.r,b.z+N[2]*b.r,G,b.g,b,list)}
+  for(let i=0;i<(b.g?14:8);i++){const a=R()*6.28;list.push([b.x+J(b.r*.5),b.y+J(b.r*.5),b.z-(b.g?.02:-.1*b.r),b.r*(b.g?.9:.55),0,0,1,R(),Math.cos(a),Math.sin(a),0,1.45,b.a,b.b,R(),b.g?.30:.04,b.r*(b.g?.45:.4),.3,0,.5])}
+  if(!b.g)for(let i=0;i<9;i++){const a=i*.698;list.push([b.x,b.y,b.z-.3*b.r,b.r*.88,0,0,1,R(),Math.cos(a),Math.sin(a),0,1.45,b.a,b.b,.5,.04,Math.max(b.r*.36,.046),.3,0,.5])}   // dark backing, closes holes in the flower
+  list.sort((a,c)=>c[2]-a[2]);out[b.g].push([b.z,list])}
+ {const G=B.filter(o=>!o.g),l=[],h=.0235;for(let y=-1.25;y<.02;y+=h)for(let x=-.62;x<.62;x+=h){const X=x+J(h*.5),Y=y+J(h*.5);put(X,Y,ground(Y),G,0,null,l)}l.sort((a,c)=>c[2]-a[2]);out[0].push([-5,l]);
+  const k=[];for(let i=0;i<80;i++){const a=R()*6.28,y=-.34-R()*.9;k.push([J(.6),y,ground(y)-.16,.34,0,0,1,R(),Math.cos(a),Math.sin(a),0,1.45,2,i%3?2:1,R(),.05,.13,.3,0,.5])}for(const x of[-.5,-.42,.5])k.push([x,-.2,ground(-.2)-.2,.34,0,0,1,R(),0,-1,0,1.45,2,1,R(),.05,.1,.3,0,.5]);out[0].push([-9,k])}   // dark ground, closes the gaps
+ for(const G of groups){g.deleteBuffer(G.ib);G.va.forEach(v=>g.deleteVertexArray(v))}
+ count=0;groups=out.map((o,k)=>{o.sort((a,b)=>b[0]-a[0]);const f=new Float32Array((k?o.flatMap(x=>x[1]):order(o.flatMap(x=>x[1]))).flat()),ib=g.createBuffer();g.bindVertexArray(null);g.bindBuffer(g.ARRAY_BUFFER,ib);g.bufferData(g.ARRAY_BUFFER,f,g.STATIC_DRAW);count+=f.length/20;
+  const va=M.map(m=>{const v=g.createVertexArray();g.bindVertexArray(v);g.bindBuffer(g.ARRAY_BUFFER,m.vb);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);g.bindBuffer(g.ARRAY_BUFFER,ib);for(let i=0;i<5;i++){g.enableVertexAttribArray(i+1);g.vertexAttribPointer(i+1,4,g.FLOAT,false,80,i*16);g.vertexAttribDivisor(i+1,1)}g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,m.ib);return v});
+  return{ib,va,n:f.length/20}});};
+const tb=performance.now();build();const bms=performance.now()-tb;
+const tex=(w,h,i,f,t,l)=>{const x=g.createTexture();g.bindTexture(g.TEXTURE_2D,x);g.texStorage2D(g.TEXTURE_2D,1,i,w,h);for(const k of[g.TEXTURE_MIN_FILTER,g.TEXTURE_MAG_FILTER])g.texParameteri(g.TEXTURE_2D,k,g.LINEAR);for(const k of[g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,k,g.CLAMP_TO_EDGE);return x};
+const SM=1024,st=tex(SM,SM,g.DEPTH_COMPONENT24);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_COMPARE_MODE,g.COMPARE_REF_TO_TEXTURE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_COMPARE_FUNC,g.LEQUAL);
+const sf=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,sf);g.framebufferTexture2D(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.TEXTURE_2D,st,0);g.drawBuffers([g.NONE]);g.readBuffer(g.NONE);
+const fbo=(w,h)=>{const t=tex(w,h,g.RGBA8),f=g.createFramebuffer(),d=g.createRenderbuffer();g.bindFramebuffer(g.FRAMEBUFFER,f);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,t,0);g.bindRenderbuffer(g.RENDERBUFFER,d);g.renderbufferStorage(g.RENDERBUFFER,g.DEPTH_COMPONENT16,w,h);g.framebufferRenderbuffer(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.RENDERBUFFER,d);return{t,f,d,w,h}};
+let L=null;const sizes=Q.get('w')?[[+Q.get('w'),+Q.get('h')]]:[[1080,2400],[1440,3200],[720,1600]];let z=0;
+const size=()=>{[cv.width,cv.height]=sizes[z];if(L)for(const k of L){g.deleteTexture(k.t);g.deleteFramebuffer(k.f);g.deleteRenderbuffer(k.d)}const w=540,h=Math.round(540*cv.height/cv.width);L=[fbo(w/2,h>>1),fbo(w/2,h>>1),fbo(w,h),fbo(w,h)]};size();
+const hex=h=>[0,2,4].map(i=>parseInt(h.substr(i,2),16)/255);
+const ld=nrm([-.30,.62,.78]),lx=nrm(cross([0,1,0],ld)),ly=cross(ld,lx);
+// shadow camera looks at (0,-.55,.2)
+const sc=[0,-.55,.2],S=[lx[0]/.78,ly[0]/1.02,-ld[0]/1.6,0,lx[1]/.78,ly[1]/1.02,-ld[1]/1.6,0,lx[2]/.78,ly[2]/1.02,-ld[2]/1.6,0,-dot(lx,sc)/.78,-dot(ly,sc)/1.02,dot(ld,sc)/1.6,1];
+let pa=+(Q.get('p')||0),pb=pa,mix=1,wave=[0,0];const touch=[0,0,0],tv={on:0};
+const uni=(P,t)=>{g.useProgram(P.p);const a=cv.height/cv.width;
+ g.uniformMatrix4fv(P.u('uVP'),false,[2,0,0,0,0,2/a,0,0,0,0,-.38,0,0,0,-.2,1]);g.uniformMatrix4fv(P.u('uShadowVP'),false,S);g.uniform1f(P.u('uTime'),t);g.uniform1f(P.u('uMix'),mix);g.uniform1f(P.u('uN'),0);
+ g.uniform3fv(P.u('uColA'),PAL[pa].c.flatMap(hex));g.uniform3fv(P.u('uColB'),PAL[pb].c.flatMap(hex));g.uniform4f(P.u('uTouch'),touch[0],touch[1],touch[2],0);g.uniform3f(P.u('uWave'),wave[0],wave[1],0);
+ g.uniform3fv(P.u('uL'),ld);g.uniform3fv(P.u('uBgA'),hex(PAL[pa].bg));g.uniform3fv(P.u('uBgB'),hex(PAL[pb].bg));g.uniform1i(P.u('uShadow'),0)};
+const petals=(k,l)=>{g.bindVertexArray(groups[k].va[l]);g.drawElementsInstanced(g.TRIANGLES,M[l].n,g.UNSIGNED_SHORT,0,groups[k].n)};
+const E=g.createVertexArray();
+const draw=t=>{
+ const m=Math.min(Math.max(mix*1.3-.15,0),1),A=hex(PAL[pa].bg),Bg=hex(PAL[pb].bg),bl=i=>((1-m)*A[i]**2.2+m*Bg[i]**2.2)**(1/2.2),bg=[bl(0),bl(1),bl(2)];
+ g.enable(g.DEPTH_TEST);g.disable(g.BLEND);
+ // 1 shadow map of the front flowers
+ g.bindTexture(g.TEXTURE_2D,null);g.bindFramebuffer(g.FRAMEBUFFER,sf);g.viewport(0,0,SM,SM);g.clear(g.DEPTH_BUFFER_BIT);uni(PS,t);g.uniformMatrix4fv(PS.u('uVP'),false,S);petals(0,1);
+ // 2 far and middle flowers: small pictures, blurred. alpha = coverage (premultiplied)
+ g.clearColor(0,0,0,0);g.bindTexture(g.TEXTURE_2D,st);uni(PP,t);g.uniform1f(PP.u('uUseSh'),0);
+ for(const [k,f] of[[2,L[0]],[1,L[2]]]){g.bindFramebuffer(g.FRAMEBUFFER,f.f);g.viewport(0,0,f.w,f.h);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);petals(k,1)}
+ g.disable(g.DEPTH_TEST);g.bindVertexArray(E);g.useProgram(PB.p);
+ const blur=(a,b,r)=>{for(const [s,d,x,y] of[[a,b,r/a.w,0],[b,a,0,r/a.h]]){g.bindFramebuffer(g.FRAMEBUFFER,d.f);g.viewport(0,0,d.w,d.h);g.bindTexture(g.TEXTURE_2D,s.t);g.uniform2f(PB.u('d'),x,y);g.drawArrays(g.TRIANGLES,0,3)}};
+ blur(L[0],L[1],.8);blur(L[0],L[1],1.2);blur(L[2],L[3],.55);
+ // 3 screen
+ g.bindFramebuffer(g.FRAMEBUFFER,null);g.viewport(0,0,cv.width,cv.height);g.clearColor(...bg,1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
+ g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);g.useProgram(PC.p);for(const k of[0,2]){g.bindTexture(g.TEXTURE_2D,L[k].t);g.drawArrays(g.TRIANGLES,0,3)}g.disable(g.BLEND);
+ g.enable(g.DEPTH_TEST);g.bindTexture(g.TEXTURE_2D,st);uni(PP,t);g.uniform1f(PP.u('uUseSh'),1);g.uniform1f(PP.u('uN'),Q.get('k')=='0'?0:groups[0].n);petals(0,0)};
+if(Q.get('f')){const one=new Uint8Array(4),log=s=>fetch('/log',{method:'POST',body:s});const sync=()=>g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,one);draw(1);sync();
+ const a=performance.now();for(let i=0;i<60;i++){draw(i/4);sync()}await log('ms '+((performance.now()-a)/60).toFixed(2)+' '+cv.width+' build '+bms.toFixed(0)+' petals '+groups.map(x=>x.n)+' err '+g.getError()+' '+order.info);
+ for(const s of Q.get('f').split(',')){if(s[0]=='p'){pa=pb=+s.slice(1);continue}if(s[0]=='s'){seed=+s.slice(1);build();continue}
+  const q=s.split('-').map(Number);for(let k=q[0];k<=(q[1]??q[0]);k+=(q[2]||1)){if(Q.get('demo')){const D=300,i=Math.floor(k/D),c=(k%D)/60;pa=i%PAL.length;pb=(i+1)%PAL.length;mix=Math.min(Math.max((c-3.4)/1.6,0),1);wave=[-.17,0];const u=(k-420)/180;touch[2]=u>0&&u<1?Math.sin(u*Math.PI)**.5*1.1:0;touch[0]=-.35+u*.75;touch[1]=-.15-u*.45}draw(k/60);await fetch('/f?'+(Q.get('o')||0)*1e4+k,{method:'POST',body:await new Promise(r=>cv.toBlob(r,Q.get('demo')?'image/jpeg':'image/png',.95))});if(!Q.get('demo')&&q.length==1)Q.set('o',+(Q.get('o')||0)+1)}}
+ await fetch('/done',{method:'POST',body:''});return}
+const at=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width-.5,(.5-(e.clientY-r.top)/r.height)*r.height/r.width]};
+const go=p=>{if(mix<1)return;pa=pb;pb=(pb+1)%PAL.length;mix=0;wave=p};
+cv.onpointerdown=cv.onpointermove=e=>{if(e.type=='pointermove'&&!e.buttons)return;[touch[0],touch[1]]=at(e);tv.on=1};window.onpointerup=window.onpointercancel=()=>tv.on=0;
+bc.onclick=()=>go([-.17,0]);bs.onclick=()=>{seed++;build()};br.onclick=()=>{z=(z+1)%sizes.length;size()};
+let n=0,l=performance.now(),pt=l,vel=0;const t0=l;
+const f=()=>{const t=performance.now(),dt=Math.min((t-pt)/1000,.05);pt=t;if(mix<1)mix=Math.min(mix+dt/1.6,1);
+ vel+=((tv.on-touch[2])*70-vel*7)*dt;touch[2]+=vel*dt;   // spring: petals wobble back
+ draw((t-t0)/1000);n++;if(t-l>1000){I.textContent=Math.round(n*1000/(t-l))+' fps · '+cv.width+'x'+cv.height+' · '+PAL[pb].n+' · seed '+seed+' · '+count+' petals';n=0;l=t}requestAnimationFrame(f)};f();
+}catch(e){I.textContent='Error: '+e;if(Q.get('f')){await fetch('/log',{method:'POST',body:'ERR '+e});await fetch('/done',{method:'POST',body:''})}}})()
+</script>

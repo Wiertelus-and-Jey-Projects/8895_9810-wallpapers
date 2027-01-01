@@ -1,0 +1,19 @@
+#!/bin/zsh
+# Renders the S20 bubbles loop with the GPU: render.sh <style 0..5> <out dir> [quality 0..3]
+# 20 s at 60 fps, 1200 packed frames (see BubbleScene.java), then packs/s20/s20_bubbles_<name>.mp4
+cd ${0:A:h}
+python3 -I patch.py bubbles.html render.html
+port=$((8600 + RANDOM % 300))
+python3 serve.py $port $2 &
+srv=$!
+sleep 0.5
+chromium --headless=new --no-sandbox --enable-gpu --ignore-gpu-blocklist --use-angle=vulkan --enable-features=Vulkan \
+  --disable-gpu-watchdog --disable-background-timer-throttling --user-data-dir=$2/.profile \
+  "http://127.0.0.1:$port/render.html?f=0-1199&p=$1&q=${3:-3}&w=1440&h=3200&r=60" >/dev/null 2>&1 &
+cr=$!
+wait $srv
+kill $cr 2>/dev/null
+rm -rf render.html $2/.profile
+names=(clear prism neon amber deepsea ice)
+ffmpeg -v error -y -framerate 60 -i $2/%05d.png -c:v libx265 -preset slow -crf 24 -pix_fmt yuv420p10le -tag:v hvc1 \
+  -x265-params "keyint=60:log-level=error" -movflags +faststart ../../packs/s20/s20_bubbles_$names[$(($1 + 1))].mp4
