@@ -12,7 +12,7 @@ The original wallpapers of the Galaxy S8, S9, S10+, Note 8, Note 9, Note 10+, S2
 - Always-on display mode for Note 9 Reimagined, S8, Note 8 and S9 live wallpapers: slowly moving shapes and particles on pure black when the phone supports showing the lock screen wallpaper on AOD
 - Phones and tablets, upright and sideways
 - Set as home screen, lock screen or both. On a phone, drag the picture to choose the visible part
-- No ads, no other libraries. The only permission is setting the wallpaper
+- No ads, no other libraries. The only permissions are setting the wallpaper and, in the lite version, internet for the downloads
 - Android 8.0 and newer
 
 <img src="docs/phone.png" height="420"> <img src="docs/tablet.png" height="420">
