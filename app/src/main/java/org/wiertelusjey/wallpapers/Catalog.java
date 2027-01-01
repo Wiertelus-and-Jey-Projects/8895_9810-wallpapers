@@ -65,6 +65,10 @@ final class Catalog {
             new Section("Wallpapers", "s20_home_", "bubbles", "lilac", "lilac_light", "blue", "blue_light",
                     "pink", "pink_light", "bubbles_2", "bubbles_3"),
             new Section("DeX", "s20_dex_", "lilac", "blue", "pink", "bubbles")),
+        new Phone("s21u", "Galaxy S21 Ultra",
+            new Section("Lock screen", "s21u_lock_", "black", "silver", "pink", "violet", "white", "gray"),
+            new Section("Home screen", "s21u_home_", "black", "silver", "pink", "violet", "white", "gray"),
+            new Section("DeX", "s21u_dex_", "black", "blue", "pink", "silver")),
     };
 
     static String thumb(String name) {
