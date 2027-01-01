@@ -6,11 +6,12 @@ uniform vec2 uFieldSize;
 uniform float uTexPerPx;
 uniform float uDp;
 uniform float uPhase;
-uniform float uWave;
 uniform float uReveal;
 uniform float uHome;
 uniform float uAod;
 uniform float uAlpha;
+uniform float uZoom;
+uniform float uBoost;
 uniform vec2 uShift;
 
 varying vec2 vTex;
@@ -45,7 +46,8 @@ void main() {
         return;
     }
 
-    vec2 uv = clamp(vTex + uShift, 0.0, 1.0);
+    // Unlock zooms in around the centre like the S8 and S9.
+    vec2 uv = clamp(0.5 + (vTex - 0.5) / uZoom + uShift, 0.0, 1.0);
     vec2 fm = sampleFieldMask(uv);
     float f = fm.x;
     float mask = fm.y;
@@ -61,21 +63,14 @@ void main() {
     float n = mix(5.0, 3.0, uAod);
     float p = f * n + uPhase;
     float dTex = abs(p - floor(p + 0.5)) / (g * n);
-    float dPx = dTex / max(uTexPerPx, 0.001);
+    float dPx = dTex / max(uTexPerPx / uZoom, 0.001);
 
-    // Keep line width constant in screen dp across phones and tablets.
-    // Core width stays the same on AOD because the phone dims the panel itself.
-    float s = max(uDp * 0.55, 0.9);
-    float coreW = 1.15 * s;
-    float glowW = mix(5.2, 2.8, uAod) * s;
-    float glowAmt = mix(0.28, 0.14, uAod);
-    float line = exp(-pow(dPx / coreW, 2.0)) + glowAmt * exp(-dPx / glowW);
+    // Just the line: constant width in dp, antialiased edge, no glow.
+    float halfW = max(uDp * 0.5, 1.0);
+    float line = 1.0 - smoothstep(halfW - 0.75, halfW + 0.75, dPx);
 
     // Fade flat areas so they do not turn into blobs.
     float fade = clamp(g * n * 18.0, 0.0, 1.0);
-
-    // Soft brightness wave traveling along the contours.
-    float wave = 0.82 + 0.18 * sin(uWave + f * 12.56637 + (uv.x + uv.y) * 3.14159);
 
     // Lock-screen draw-in reveal along the field value (edge0 < edge1).
     // Callers sweep uReveal from -0.06 (hidden) to 1.06 (fully shown).
@@ -85,7 +80,6 @@ void main() {
     // Home screen keeps a calm, dim remainder (~25%) so icons stay readable.
     float homeFade = mix(1.0, 0.25, uHome);
 
-    vec3 col = vivid * (line * mask * fade * wave * rev * homeFade * uAlpha);
-    col = pow(clamp(col, 0.0, 1.0), vec3(0.9));
-    gl_FragColor = vec4(col, 1.0);
+    vec3 col = vivid * (line * mask * fade * rev * homeFade * uAlpha * uBoost);
+    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }

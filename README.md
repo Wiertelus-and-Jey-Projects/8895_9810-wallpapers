@@ -7,7 +7,7 @@ The original wallpapers of the Galaxy S8, S9, S10+, Note 8, Note 9 and Note 10+ 
 - 90 pictures: lock screens, home screens and the extra ones, 2560x2560 or larger
 - Dark edition for all live wallpapers and stills (Automatic with dark theme, Always, or Off), and a black edition of the S8 to Note 9 animations: only shapes and particles on black
 - Always-on display mode for Note 9 Reimagined, S8, Note 8 and S9 live wallpapers: slowly moving shapes and particles on pure black when the phone supports showing the lock screen wallpaper on AOD
-- Note 9 Reimagined (5 colours): our own design made from Samsung's Note 9 lock picture, glowing contour lines on pure black; regenerate data and thumbs with `python3 tools/n9_reimagined.py`
+- Note 9 Reimagined (5 colours): our own design made from Samsung's Note 9 lock picture, thin contour lines on pure black, zooms in on unlock like the S9; regenerate data and thumbs with `python3 tools/n9_reimagined.py`
 - Phones and tablets, upright and sideways (S10+ and Note 10+ turn 90° on wide screens)
 - Set as home screen, lock screen or both. On a phone, drag the picture to choose the visible part
 - No internet, no ads, no other libraries. The only permission is setting the wallpaper

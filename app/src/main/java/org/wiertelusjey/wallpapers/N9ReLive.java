@@ -11,6 +11,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
+import android.view.animation.PathInterpolator;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -58,12 +59,16 @@ public abstract class N9ReLive extends LiveWallpaper {
         private static final int NONE = 0, BLACK = 1, LOCK = 2, HOME = 3;
         private static final long FRAME_MS = 33L; // cap at ~30 fps
         private static final long REVEAL_MS = 1200L;
-        private static final long HOME_MS = 600L;
+        private static final long HOME_MS = 600L;      // home -> lock
+        private static final long UNLOCK_MS = 1400L;   // lock or AOD -> home, as long as the S9
+        private static final long FLASH_UP_MS = 250L;
+        private static final long FLASH_DOWN_MS = 650L;
+        private static final float FLASH = 0.6f;       // lines brighten briefly on unlock
+        private static final float ZOOM_HOME = 1.2f;
         private static final float REVEAL_HIDDEN = -0.06f;
         private static final float REVEAL_SHOWN = 1.06f;
         private static final float PHASE_PER_SEC = 1f / 20f; // one contour step in ~20 s
-        private static final float WAVE_PER_SEC = 0.55f;
-        private static final float TWO_PI = (float) (Math.PI * 2.0);
+        private static final float AOD_PHASE_PER_TICK = 1f / 80f;
 
         private final Handler handler = new Handler(Looper.getMainLooper());
         private final Surface surface;
@@ -74,12 +79,17 @@ public abstract class N9ReLive extends LiveWallpaper {
         private boolean aodActive;
         private long lastTickMs;
         private long animStartMs;
-        private float homeStart;
         private boolean revealing;
+        // lock <-> home: zoom and dim together, unlocking also flashes
+        private final PathInterpolator ease = new PathInterpolator(0.33f, 0f, 0.1f, 1f); // S9 SineInOut90
         private boolean sweepingHome;
+        private long sweepStartMs, sweepMs;
+        private float homeFrom, zoomFrom;
+        private boolean flash;
 
         private volatile float phase;
-        private volatile float wave;
+        private volatile float zoom = 1f;
+        private volatile float boost = 1f;
         private volatile float reveal = REVEAL_HIDDEN;
         private volatile float home;
         private volatile float aod;
@@ -96,7 +106,6 @@ public abstract class N9ReLive extends LiveWallpaper {
                 lastTickMs = now;
 
                 phase = wrap(phase + PHASE_PER_SEC * dt, 1f);
-                wave = wrap(wave + WAVE_PER_SEC * dt, TWO_PI);
 
                 if (revealing) {
                     float t = (now - animStartMs) / (float) REVEAL_MS;
@@ -108,14 +117,13 @@ public abstract class N9ReLive extends LiveWallpaper {
                     }
                 }
                 if (sweepingHome) {
-                    float target = mode == HOME ? 1f : 0f;
-                    float t = (now - animStartMs) / (float) HOME_MS;
-                    if (t >= 1f) {
-                        home = target;
-                        sweepingHome = false;
-                    } else {
-                        home = homeStart + (target - homeStart) * t;
-                    }
+                    long ms = now - sweepStartMs;
+                    float t = Math.min(1f, ms / (float) sweepMs);
+                    float e = ease.getInterpolation(t);
+                    home = homeFrom + (homeTarget() - homeFrom) * e;
+                    zoom = zoomFrom + (zoomTarget() - zoomFrom) * e;
+                    boost = flash ? 1f + FLASH * flashCurve(ms) : 1f;
+                    if (t >= 1f) finishSweep();
                 }
                 surface.requestRender();
                 handler.postDelayed(this, FRAME_MS);
@@ -126,7 +134,7 @@ public abstract class N9ReLive extends LiveWallpaper {
         private int program;
         private int posLoc, texLoc;
         private int uniColor, uniField, uniFieldSize, uniTexPerPx, uniDp;
-        private int uniPhase, uniWave, uniReveal, uniHome, uniAod, uniAlpha, uniShift;
+        private int uniPhase, uniReveal, uniHome, uniAod, uniAlpha, uniZoom, uniBoost, uniShift;
         private int colorTex, fieldTex;
         private int fieldW = 1, fieldH = 1;
         private int viewW, viewH;
@@ -160,15 +168,42 @@ public abstract class N9ReLive extends LiveWallpaper {
             handler.removeCallbacks(tick);
         }
 
+        private float homeTarget() {
+            return mode == HOME ? 1f : 0f;
+        }
+
+        private float zoomTarget() {
+            return mode == HOME ? ZOOM_HOME : 1f;
+        }
+
+        /** Quick rise, slower fall back to normal. */
+        private static float flashCurve(long ms) {
+            if (ms < FLASH_UP_MS) return ms / (float) FLASH_UP_MS;
+            return Math.max(0f, 1f - (ms - FLASH_UP_MS) / (float) FLASH_DOWN_MS);
+        }
+
+        private void startSweep(long ms, boolean withFlash) {
+            homeFrom = home;
+            zoomFrom = zoom;
+            sweepMs = ms;
+            flash = withFlash;
+            sweepStartMs = SystemClock.uptimeMillis();
+            sweepingHome = true;
+        }
+
+        private void finishSweep() {
+            home = homeTarget();
+            zoom = zoomTarget();
+            boost = 1f;
+            sweepingHome = false;
+        }
+
         private void finishPendingAnims() {
             if (revealing) {
                 reveal = REVEAL_SHOWN;
                 revealing = false;
             }
-            if (sweepingHome) {
-                home = mode == HOME ? 1f : 0f;
-                sweepingHome = false;
-            }
+            if (sweepingHome) finishSweep();
         }
 
         @Override
@@ -194,6 +229,8 @@ public abstract class N9ReLive extends LiveWallpaper {
             sweepingHome = false;
             reveal = REVEAL_HIDDEN;
             home = 0f;
+            zoom = 1f;
+            boost = 1f;
             alpha = 0f;
             surface.requestRender();
         }
@@ -207,11 +244,11 @@ public abstract class N9ReLive extends LiveWallpaper {
             if (prev == HOME) {
                 reveal = REVEAL_SHOWN;
                 revealing = false;
-                homeStart = home;
-                sweepingHome = true;
-                animStartMs = SystemClock.uptimeMillis();
+                startSweep(HOME_MS, false);
             } else {
                 home = 0f;
+                zoom = 1f;
+                boost = 1f;
                 sweepingHome = false;
                 reveal = REVEAL_HIDDEN;
                 revealing = true;
@@ -226,19 +263,12 @@ public abstract class N9ReLive extends LiveWallpaper {
         @Override
         public void home() {
             if (mode == HOME && !aodActive) return;
-            int prev = mode;
             mode = HOME;
             alpha = 1f;
             reveal = REVEAL_SHOWN;
             revealing = false;
-            if (prev == LOCK) {
-                homeStart = home;
-                sweepingHome = true;
-                animStartMs = SystemClock.uptimeMillis();
-            } else {
-                home = 1f;
-                sweepingHome = false;
-            }
+            // From the lock screen, the AOD (NONE) or a dark screen: zoom in like the S9.
+            startSweep(UNLOCK_MS, true);
             if (visible && !aodActive) {
                 surface.requestRender();
                 startTick();
@@ -249,6 +279,8 @@ public abstract class N9ReLive extends LiveWallpaper {
         public void aod(boolean active) {
             aodActive = active;
             if (!active) {
+                // The surface still shows the AOD lines: whatever comes next must draw anew.
+                mode = NONE;
                 aod = 0f;
                 shiftX = 0f;
                 shiftY = 0f;
@@ -259,6 +291,8 @@ public abstract class N9ReLive extends LiveWallpaper {
             sweepingHome = false;
             aod = 1f;
             home = 0f;
+            zoom = 1f;
+            boost = 1f;
             reveal = REVEAL_SHOWN;
             alpha = 1f;
             shiftX = 0f;
@@ -270,8 +304,8 @@ public abstract class N9ReLive extends LiveWallpaper {
         @Override
         public void aodTick(int step) {
             if (!aodActive) return;
-            phase = wrap(phase + PHASE_PER_SEC, 1f);
-            wave = wrap(wave + 0.25f, TWO_PI);
+            // Barely moving: one step per second, so every step must be tiny.
+            phase = wrap(phase + AOD_PHASE_PER_TICK, 1f);
             // Slowly drift up to ~8 px over several minutes against burn-in.
             float angle = step * 0.025f;
             float px = 8f * density / Math.max(density, 1f);
@@ -311,11 +345,12 @@ public abstract class N9ReLive extends LiveWallpaper {
             uniTexPerPx = GLES20.glGetUniformLocation(program, "uTexPerPx");
             uniDp = GLES20.glGetUniformLocation(program, "uDp");
             uniPhase = GLES20.glGetUniformLocation(program, "uPhase");
-            uniWave = GLES20.glGetUniformLocation(program, "uWave");
             uniReveal = GLES20.glGetUniformLocation(program, "uReveal");
             uniHome = GLES20.glGetUniformLocation(program, "uHome");
             uniAod = GLES20.glGetUniformLocation(program, "uAod");
             uniAlpha = GLES20.glGetUniformLocation(program, "uAlpha");
+            uniZoom = GLES20.glGetUniformLocation(program, "uZoom");
+            uniBoost = GLES20.glGetUniformLocation(program, "uBoost");
             uniShift = GLES20.glGetUniformLocation(program, "uShift");
 
             int[] tex = new int[2];
@@ -378,11 +413,12 @@ public abstract class N9ReLive extends LiveWallpaper {
             GLES20.glUniform1f(uniTexPerPx, texPerPx);
             GLES20.glUniform1f(uniDp, density);
             GLES20.glUniform1f(uniPhase, phase);
-            GLES20.glUniform1f(uniWave, wave);
             GLES20.glUniform1f(uniReveal, reveal);
             GLES20.glUniform1f(uniHome, home);
             GLES20.glUniform1f(uniAod, aod);
             GLES20.glUniform1f(uniAlpha, alpha);
+            GLES20.glUniform1f(uniZoom, zoom);
+            GLES20.glUniform1f(uniBoost, boost);
             GLES20.glUniform2f(uniShift, shiftX, shiftY);
 
             quadBuf.position(0);

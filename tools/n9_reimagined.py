@@ -55,7 +55,7 @@ def decode_field(fld_rgb: np.ndarray) -> np.ndarray:
 
 
 def render_shader(col_u8: np.ndarray, fld_u8: np.ndarray,
-                  phase=0.0, wave=0.0, reveal=1.0, home=0.0, aod=0.0,
+                  phase=0.0, reveal=1.0, home=0.0, aod=0.0,
                   tex_per_px=1.0, dp=2.0) -> np.ndarray:
     """Exact numpy mirror of res/raw/n9re_frag.glsl."""
     vivid = col_u8.astype(np.float32) / 255.0
@@ -73,17 +73,11 @@ def render_shader(col_u8: np.ndarray, fld_u8: np.ndarray,
     d_tex = np.abs(p - np.floor(p + 0.5)) / (g * n)
     d_px = d_tex / max(tex_per_px, 0.001)
 
-    scale = max(dp * 0.55, 0.9)
-    core_w = (1.15 * (1.0 - aod) + 0.85 * aod) * scale
-    glow_w = (5.2 * (1.0 - aod) + 2.8 * aod) * scale
-    glow_amt = 0.28 * (1.0 - aod) + 0.14 * aod
-    line = np.exp(-(d_px / core_w) ** 2) + glow_amt * np.exp(-d_px / glow_w)
+    half_w = max(dp * 0.5, 1.0)
+    t = np.clip((d_px - (half_w - 0.75)) / 1.5, 0.0, 1.0)
+    line = 1.0 - t * t * (3.0 - 2.0 * t)
 
     fade = np.clip(g * n * 18.0, 0.0, 1.0)
-    yy, xx = np.mgrid[0:h, 0:w]
-    u = (xx + 0.5) / w
-    v = (yy + 0.5) / h
-    wave_v = 0.82 + 0.18 * np.sin(wave + f * 12.56637 + (u + v) * 3.14159)
 
     if reveal >= 0.999:
         rev = 1.0
@@ -92,10 +86,8 @@ def render_shader(col_u8: np.ndarray, fld_u8: np.ndarray,
         rev = t * t * (3.0 - 2.0 * t)
 
     home_fade = 1.0 * (1.0 - home) + 0.25 * home
-    aod_gain = 1.0 * (1.0 - aod) + 0.72 * aod
-
-    out = vivid * (line * mask * fade * wave_v * rev * home_fade * aod_gain)[..., None]
-    out = np.clip(out, 0.0, 1.0) ** 0.9
+    out = vivid * (line * mask * fade * rev * home_fade)[..., None]
+    out = np.clip(out, 0.0, 1.0)
     return (out * 255.0 + 0.5).astype(np.uint8)
 
 

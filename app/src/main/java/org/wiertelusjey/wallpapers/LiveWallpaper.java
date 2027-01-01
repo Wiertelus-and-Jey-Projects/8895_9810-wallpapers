@@ -5,6 +5,7 @@ import android.animation.ValueAnimator;
 import android.app.WallpaperColors;
 import android.app.WallpaperManager;
 import android.content.BroadcastReceiver;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -21,6 +22,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.provider.Settings;
 import android.service.wallpaper.WallpaperService;
 import android.view.Display;
 import android.view.MotionEvent;
@@ -112,7 +114,7 @@ abstract class LiveWallpaper extends WallpaperService {
             public void run() {
                 if (!inAod) return;
                 int state = readDisplayState();
-                if (!isDozeState(state)) {
+                if (!isAodState(state)) {
                     onDisplayState(state);
                     return;
                 }
@@ -138,12 +140,12 @@ abstract class LiveWallpaper extends WallpaperService {
             public void onReceive(Context context, Intent intent) {
                 if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
                     int state = readDisplayState();
-                    if (isDozeState(state) && canUseAod()) enterAod();
+                    if (isAodState(state) && canUseAod()) enterAod();
                     else sleep();
                 } else if (Intent.ACTION_USER_PRESENT.equals(intent.getAction())) {
                     unlock();
                 } else {
-                    if (readDisplayState() == Display.STATE_ON) exitAod();
+                    if (isAwake(readDisplayState())) exitAod();
                     if (!inAod) follow();
                 }
             }
@@ -200,7 +202,7 @@ abstract class LiveWallpaper extends WallpaperService {
         public void onVisibilityChanged(boolean visible) {
             super.onVisibilityChanged(visible);
             if (visible) {
-                if (readDisplayState() == Display.STATE_ON) exitAod();
+                if (isAwake(readDisplayState())) exitAod();
                 if (inAod) return;
                 syncDark(false);
                 scene.visible(true);
@@ -214,7 +216,7 @@ abstract class LiveWallpaper extends WallpaperService {
             handler.removeCallbacks(watch);
             // Keep the GL surface alive while AOD is active, even if the system reports hidden.
             if (inAod) return;
-            if (canUseAod() && isDozeState(readDisplayState())) {
+            if (canUseAod() && isAodState(readDisplayState())) {
                 enterAod();
                 return;
             }
@@ -237,8 +239,28 @@ abstract class LiveWallpaper extends WallpaperService {
             return state == Display.STATE_DOZE || state == Display.STATE_DOZE_SUSPEND;
         }
 
+        /**
+         * Samsung keeps the display ON for about 4 seconds while its AOD clock
+         * moves into place, DOZE only comes after. Show the AOD look already then.
+         * If the AOD does not come after all (pocket, schedule), the display goes OFF.
+         */
+        private boolean aodComing(int state) {
+            if (state != Display.STATE_ON || getSystemService(PowerManager.class).isInteractive()) return false;
+            ContentResolver resolver = getContentResolver();
+            return Settings.System.getInt(resolver, "aod_mode", 0) == 1
+                    && Settings.System.getInt(resolver, "aod_tap_to_show_mode", 0) == 0;
+        }
+
+        private boolean isAodState(int state) {
+            return isDozeState(state) || aodComing(state);
+        }
+
+        private boolean isAwake(int state) {
+            return state == Display.STATE_ON && !aodComing(state);
+        }
+
         private void onDisplayState(int state) {
-            if (isDozeState(state)) {
+            if (isAodState(state)) {
                 if (canUseAod()) enterAod();
             } else if (inAod) {
                 exitAod();
@@ -310,7 +332,7 @@ abstract class LiveWallpaper extends WallpaperService {
         private void follow() {
             handler.removeCallbacks(watch);
             int state = readDisplayState();
-            if (!unlocking && isDozeState(state) && canUseAod()) {
+            if (!unlocking && isAodState(state) && canUseAod()) {
                 enterAod();
                 return;
             }

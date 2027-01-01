@@ -148,7 +148,6 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(watch);
         boolean any = false;
         for (Catalog.Phone phone : Catalog.PHONES) {
-            if ("aod".equals(phone.id)) continue;
             String id = phone.id;
             any |= installing.contains(id);
             if (!Packs.downloading(this, id) || installing.contains(id)) continue;
@@ -333,7 +332,7 @@ public class MainActivity extends Activity {
             }
             LinearLayout line = old != null ? (LinearLayout) old : line();
             String[] names = (String[]) row;
-            boolean rowReady = Packs.ready(MainActivity.this, Packs.idOf(names[0]));
+            boolean ready = Packs.ready(MainActivity.this, Packs.idOf(names[0]));
             for (int c = 0; c < columns; c++) {
                 ImageView cell = (ImageView) line.getChildAt(c);
                 if (c >= names.length) {
@@ -342,7 +341,6 @@ public class MainActivity extends Activity {
                     continue;
                 }
                 String name = names[c];
-                boolean ready = Packs.ready(MainActivity.this, Packs.idOf(name));
                 cell.setVisibility(View.VISIBLE);
                 cell.setContentDescription(name.replace('_', ' '));
                 cell.setOnClickListener(v -> open(name));
@@ -371,10 +369,6 @@ public class MainActivity extends Activity {
             MainActivity activity = MainActivity.this;
             ((TextView) line.getChildAt(0)).setText(phone.title);
             Button button = (Button) line.getChildAt(1);
-            if ("aod".equals(phone.id)) {
-                button.setVisibility(View.GONE);
-                return;
-            }
             button.setVisibility(Packs.bundled(activity, phone.id) ? View.GONE : View.VISIBLE);
             button.setEnabled(!installing.contains(phone.id));
             if (Packs.ready(activity, phone.id)) {
