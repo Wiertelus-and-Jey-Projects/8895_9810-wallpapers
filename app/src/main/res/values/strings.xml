@@ -15,6 +15,8 @@
     <string name="downloading">%1$d %% · Cancel</string>
     <string name="download_failed">Download failed: %1$s</string>
     <string name="remove">Remove</string>
+    <string name="phone_count">%1$d wallpapers</string>
+    <string name="back">Back</string>
     <string name="remove_ask">Remove the pictures of this phone from the device? You can download them again. A picture you set stays.</string>
     <string name="remove_used">Choose another wallpaper first, this one is in use</string>
     <string name="dark_auto">Automatic (dark theme)</string>

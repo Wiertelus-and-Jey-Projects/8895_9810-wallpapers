@@ -41,10 +41,14 @@ import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
-/** The grid. It has as many columns as fit, from a small phone to a tablet. */
+/**
+ * First a short list of the phones, then the grid of the chosen one. The grid
+ * has as many columns as fit, from a small phone to a tablet.
+ */
 public class MainActivity extends Activity {
     private static final int CELL_DP = 170;
     private static final int MAX_COLUMNS = 6; // no section has more pictures
+    private static final String STATE_PHONE = "phone";
 
     /** Newest first: what is on the screen now, before what was scrolled past. */
     private final ExecutorService loader = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS,
@@ -55,8 +59,11 @@ public class MainActivity extends Activity {
                 }
             });
     private final LruCache<String, Bitmap> thumbs = new LruCache<>(64);
-    /** A Phone, a String for a section, or a String[] for one row of pictures. */
+    /** A Card in the phone list; or a Phone, a String for a section, or a String[] for one row of pictures. */
     private final List<Object> rows = new ArrayList<>();
+    /** The phone whose pictures are shown, null for the list of phones. */
+    private Catalog.Phone current;
+    private ListView list;
     private int columns;
     private final Rows adapter = new Rows();
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -68,18 +75,12 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         columns = Math.max(2, Math.min(MAX_COLUMNS, getResources().getConfiguration().screenWidthDp / CELL_DP));
+        String id = state != null ? state.getString(STATE_PHONE) : null;
         for (Catalog.Phone phone : Catalog.PHONES) {
-            rows.add(phone);
-            for (Catalog.Section section : phone.sections) {
-                rows.add(section.title);
-                for (int i = 0; i < section.names.length; i += columns) {
-                    String[] row = new String[Math.min(columns, section.names.length - i)];
-                    System.arraycopy(section.names, i, row, 0, row.length);
-                    rows.add(row);
-                }
-            }
+            if (phone.id.equals(id)) current = phone;
         }
-        ListView list = new ListView(this);
+        fillRows();
+        list = new ListView(this);
         list.setId(android.R.id.list); // keeps the scroll position on rotation
         list.setDivider(null);
         list.setSelector(android.R.color.transparent);
@@ -119,6 +120,46 @@ public class MainActivity extends Activity {
         list.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         setContentView(root);
+    }
+
+    /** The list of phones, or the sections of the current one. */
+    private void fillRows() {
+        rows.clear();
+        if (current == null) {
+            for (Catalog.Phone phone : Catalog.PHONES) rows.add(new Card(phone));
+            return;
+        }
+        rows.add(current);
+        for (Catalog.Section section : current.sections) {
+            rows.add(section.title);
+            for (int i = 0; i < section.names.length; i += columns) {
+                String[] row = new String[Math.min(columns, section.names.length - i)];
+                System.arraycopy(section.names, i, row, 0, row.length);
+                rows.add(row);
+            }
+        }
+    }
+
+    private void showPhone(Catalog.Phone phone) {
+        current = phone;
+        fillRows();
+        adapter.notifyDataSetChanged();
+        list.setSelection(0);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (current != null) {
+            showPhone(null);
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        if (current != null) state.putString(STATE_PHONE, current.id);
     }
 
     @Override
@@ -312,14 +353,24 @@ public class MainActivity extends Activity {
         @Override public int getCount() { return rows.size(); }
         @Override public Object getItem(int i) { return rows.get(i); }
         @Override public long getItemId(int i) { return i; }
-        @Override public int getViewTypeCount() { return 3; }
-        @Override public int getItemViewType(int i) { return rows.get(i) instanceof String ? 0 : rows.get(i) instanceof String[] ? 1 : 2; }
+        @Override public int getViewTypeCount() { return 4; }
+
+        @Override
+        public int getItemViewType(int i) {
+            Object row = rows.get(i);
+            return row instanceof String ? 0 : row instanceof String[] ? 1 : row instanceof Card ? 3 : 2;
+        }
         @Override public boolean areAllItemsEnabled() { return false; }
         @Override public boolean isEnabled(int i) { return false; }
 
         @Override
         public View getView(int i, View old, ViewGroup parent) {
             Object row = rows.get(i);
+            if (row instanceof Card) {
+                LinearLayout card = old != null ? (LinearLayout) old : card();
+                showCard(card, ((Card) row).phone);
+                return card;
+            }
             if (row instanceof String) {
                 TextView header = old != null ? (TextView) old : header();
                 header.setText((String) row);
@@ -353,7 +404,15 @@ public class MainActivity extends Activity {
         private LinearLayout phoneTitle() {
             LinearLayout line = new LinearLayout(MainActivity.this);
             line.setGravity(Gravity.CENTER_VERTICAL);
-            line.setPadding(dp(8), dp(32), dp(8), 0);
+            line.setPadding(0, dp(16), dp(8), 0);
+            TextView back = new TextView(MainActivity.this);
+            back.setText("\u2039");
+            back.setTextSize(34);
+            back.setTextColor(0xFF8AB4F8);
+            back.setPadding(dp(8), 0, dp(12), dp(4));
+            back.setContentDescription(getString(R.string.back));
+            back.setOnClickListener(v -> onBackPressed());
+            line.addView(back);
             TextView title = new TextView(MainActivity.this);
             title.setTextSize(26);
             title.setTextColor(0xFFFFFFFF);
@@ -366,9 +425,59 @@ public class MainActivity extends Activity {
         }
 
         private void show(LinearLayout line, Catalog.Phone phone) {
+            ((TextView) line.getChildAt(1)).setText(phone.title);
+            bindButton((Button) line.getChildAt(2), phone);
+        }
+
+        /** One phone in the list: its first picture, the name, how many, download or remove. */
+        private LinearLayout card() {
+            LinearLayout card = new LinearLayout(MainActivity.this);
+            card.setGravity(Gravity.CENTER_VERTICAL);
+            card.setPadding(dp(6), dp(6), dp(8), dp(6));
+            TypedValue ripple = new TypedValue();
+            getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true);
+            card.setBackgroundResource(ripple.resourceId);
+            card.setFocusable(true);
+            ImageView picture = new SquareImage();
+            picture.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            picture.setBackgroundColor(0xFF202020);
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(88), dp(88));
+            size.setMargins(0, 0, dp(16), 0);
+            card.addView(picture, size);
+            LinearLayout texts = new LinearLayout(MainActivity.this);
+            texts.setOrientation(LinearLayout.VERTICAL);
+            TextView title = new TextView(MainActivity.this);
+            title.setTextSize(22);
+            title.setTextColor(0xFFFFFFFF);
+            texts.addView(title);
+            TextView count = new TextView(MainActivity.this);
+            count.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            count.setTextColor(0xFF9AA0A6);
+            texts.addView(count);
+            card.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            Button button = new Button(MainActivity.this, null, android.R.attr.borderlessButtonStyle);
+            button.setAllCaps(false);
+            button.setTextColor(0xFF8AB4F8);
+            card.addView(button);
+            return card;
+        }
+
+        private void showCard(LinearLayout card, Catalog.Phone phone) {
+            ImageView picture = (ImageView) card.getChildAt(0);
+            picture.setAlpha(Packs.ready(MainActivity.this, phone.id) ? 1 : 0.5f);
+            load(picture, phone.sections[0].names[0]);
+            LinearLayout texts = (LinearLayout) card.getChildAt(1);
+            ((TextView) texts.getChildAt(0)).setText(phone.title);
+            int n = 0;
+            for (Catalog.Section section : phone.sections) n += section.names.length;
+            ((TextView) texts.getChildAt(1)).setText(getString(R.string.phone_count, n));
+            card.setContentDescription(phone.title);
+            card.setOnClickListener(v -> showPhone(phone));
+            bindButton((Button) card.getChildAt(2), phone);
+        }
+
+        private void bindButton(Button button, Catalog.Phone phone) {
             MainActivity activity = MainActivity.this;
-            ((TextView) line.getChildAt(0)).setText(phone.title);
-            Button button = (Button) line.getChildAt(1);
             button.setVisibility(Packs.bundled(activity, phone.id) ? View.GONE : View.VISIBLE);
             button.setEnabled(!installing.contains(phone.id));
             if (Packs.ready(activity, phone.id)) {
@@ -412,6 +521,15 @@ public class MainActivity extends Activity {
                 line.addView(cell, size);
             }
             return line;
+        }
+    }
+
+    /** A phone in the first list, apart from the title above its pictures. */
+    private static final class Card {
+        final Catalog.Phone phone;
+
+        Card(Catalog.Phone phone) {
+            this.phone = phone;
         }
     }
 
