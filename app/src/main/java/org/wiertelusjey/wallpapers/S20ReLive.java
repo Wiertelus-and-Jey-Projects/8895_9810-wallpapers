@@ -7,7 +7,6 @@ import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.opengl.GLSurfaceView;
-import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 
@@ -44,24 +43,24 @@ public abstract class S20ReLive extends LiveWallpaper {
     }
 
     private final class Petals implements Scene, SensorEventListener {
-        // the colours last chosen with a double tap stay
+        // the colours last chosen with a turn of the wrist stay
         private final SharedPreferences prefs = getSharedPreferences("s20_re", MODE_PRIVATE);
-        private final PetalRenderer renderer = new PetalRenderer(S20ReLive.this, prefs.getInt(color, palette), 1);
-        private final GestureDetector taps = new GestureDetector(S20ReLive.this, new GestureDetector.SimpleOnGestureListener() {
-            @Override
-            public boolean onDoubleTap(MotionEvent e) {
-                // next colours, spreading out from the finger
-                if (renderer.next(e.getX(), e.getY())) prefs.edit().putInt(color, renderer.getTarget()).apply();
-                return true;
-            }
-        });
+        private final PetalRenderer renderer = new PetalRenderer(S20ReLive.this, saved(), 1);
+
         private final Surface surface;
         private final SensorManager sensors = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
         private final Sensor gyroscope = sensors != null ? sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE) : null;
         private boolean sensing;
         private boolean locked;
 
+        /** The palette kept from last time, if it is of the same family (light or dark). */
+        private int saved() {
+            int p = prefs.getInt(color, palette);
+            return p >= 0 && p < 7 && PetalRenderer.sameFamily(p, palette) ? p : palette;
+        }
+
         Petals(SurfaceHolder holder) {
+            renderer.setOnChange(p -> prefs.edit().putInt(color, p).apply());
             surface = new Surface(S20ReLive.this, holder);
             surface.setEGLContextClientVersion(3);
             surface.setEGLConfigChooser(PetalRenderer.CONFIG);
@@ -106,14 +105,13 @@ public abstract class S20ReLive extends LiveWallpaper {
 
         @Override
         public void home() {
-            // unlocked: a faint stroke through the petals
-            if (locked) renderer.brush();
+            // unlocked: a gust over the whole field
+            if (locked) renderer.gust();
             locked = false;
         }
 
         @Override
         public void touch(MotionEvent event) {
-            taps.onTouchEvent(event);
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                 case MotionEvent.ACTION_MOVE:

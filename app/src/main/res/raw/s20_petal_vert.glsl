@@ -7,7 +7,7 @@ layout(location=2) in vec4 iN;   // outward normal of the ball, random 0..1
 layout(location=3) in vec4 iT;   // direction the petal leans to, lean angle
 layout(location=4) in vec4 iC;   // colour slot A, slot B, mix, baked ambient shadow
 layout(location=5) in vec4 iS;   // width, bend, twist, random 0..1
-uniform mat4 uVP, uShadowVP; uniform float uTime, uMix; uniform vec3 uColA[11], uColB[11]; uniform vec4 uTouch; uniform vec3 uWave; uniform float uN; uniform vec2 uTilt;
+uniform mat4 uVP, uShadowVP; uniform float uTime, uMix; uniform vec3 uColA[11], uColB[11]; uniform vec4 uTouch; uniform vec3 uWave; uniform float uN; uniform vec2 uTilt, uDrag, uGust;
 out vec3 vN, vCol, vW, vDeep; out vec2 vG; out float vAO, vR; out vec4 vSh;
 vec3 lin(vec3 c){ return c*c*(c*0.305+0.682)+c*0.0125; }
 void main(){
@@ -15,12 +15,16 @@ void main(){
     // wind: slow wave through the whole field plus a little of its own
     float w=sin(uTime*0.55+iP.x*3.0-iP.y*2.2+iP.z*2.0)*0.085+sin(uTime*0.9+r*6.283)*0.035;
     float lean=iT.w+w;
-    // finger pushes petals away
-    vec2 d=iP.xy-uTouch.xy; float k=iS.x>0.045?0.0:uTouch.z*exp(-dot(d,d)*38.0);   // big dark filling petals stay put
-    vec3 push=vec3(normalize(d+1e-4),0.0); push-=n*dot(push,n);
-    t=normalize(t+push*k*2.2); t=normalize(t-n*dot(t,n)); lean+=k*0.45;
-    // tilt: the petals lean the way the phone turns, the big dark filling petals stay put
-    vec3 tl=vec3(uTilt,0.0)*(iS.x>0.045?0.0:1.0); tl-=n*dot(tl,n); t=normalize(t+tl*1.6); lean+=length(tl)*0.25;
+    float big=iS.x>0.045?0.0:1.0;   // big dark filling petals stay put
+    // finger brushes the petals over along the stroke (uDrag), a little away from the finger
+    vec2 d=iP.xy-uTouch.xy; float k=big*uTouch.z*exp(-dot(d,d)*26.0);
+    vec3 push=vec3(normalize(d+1e-4)*0.45+uDrag,0.0); push-=n*dot(push,n);
+    t=normalize(t+push*k*2.0+1e-5*n); t=normalize(t-n*dot(t,n)); lean+=k*0.35;
+    // unlock: a gust sweeps up over the whole field, uGust = (front y, strength)
+    float gk=big*uGust.y*exp(-(iP.y-uGust.x)*(iP.y-uGust.x)*9.0);
+    vec3 gu=vec3(0.15,1.0,0.0); gu-=n*dot(gu,n); t=normalize(t+gu*gk*1.6+1e-5*n); t=normalize(t-n*dot(t,n)); lean+=gk*0.5;
+    // tilt: the petals lean the way the phone turns
+    vec3 tl=vec3(uTilt,0.0)*big; tl-=n*dot(tl,n); t=normalize(t+tl*1.6); lean+=length(tl)*0.25;
     float bend=iS.y, v=aG.y, a1=lean+bend*v;
     vec3 P=(n*(sin(a1)-sin(lean))+t*(cos(lean)-cos(a1)))/bend*len;      // arc, bending outwards
     vec3 T=n*cos(a1)+t*sin(a1), N=n*sin(a1)-t*cos(a1), S=cross(T,N);

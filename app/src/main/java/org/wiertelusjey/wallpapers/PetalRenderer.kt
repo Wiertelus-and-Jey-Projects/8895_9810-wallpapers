@@ -46,10 +46,16 @@ internal class PetalRenderer(context: Context, palette: Int, private val seed: I
     @Volatile private var touchY = 0f
     @Volatile private var touchOn = false
     private var vel = 0f
+    private var touchOnLast = false
+    private val drag = FloatArray(2); private val dragPos = FloatArray(2)
     @Volatile private var gyroX = 0f
     @Volatile private var gyroY = 0f
     private val tilt = FloatArray(2); private val tiltVel = FloatArray(2)
-    @Volatile private var brushStart = -1L
+    @Volatile private var gustStart = -1L
+    private val gust = FloatArray(2)
+    private var flickArmed = true
+    /** Told the new palette after a change, to keep it. */
+    var onChange: java.util.function.IntConsumer? = null
     // colour change as go() in the script: from palette palA to palB, spreading out from the wave point
     private var palA = palette; private var palB = palette; private var mix = 1f
     private val wave = FloatArray(2)
@@ -59,6 +65,8 @@ internal class PetalRenderer(context: Context, palette: Int, private val seed: I
     @Volatile private var changeAt = -1L
     @Volatile private var waveX = 0f
     @Volatile private var waveY = 0f
+    /** Light palettes change among themselves, dark ones too. */
+    private val family = if (PAL_BG[palette].sum() > 1.5f) LIGHT else DARK
 
     private class Mesh(val vb: Int, val ib: Int, val n: Int)
     private class Group(val ib: Int, val va: IntArray, val n: Int)
@@ -72,21 +80,29 @@ internal class PetalRenderer(context: Context, palette: Int, private val seed: I
     /** The latest gyroscope reading in rad/s, around the screen's x and y axes. */
     fun gyro(x: Float, y: Float) {
         gyroX = x; gyroY = y
+        // a quick turn of the wrist brings the next colours, rolling in the way the petals lean
+        val gx = y; val gy = -x
+        val m = maxOf(kotlin.math.abs(gx), kotlin.math.abs(gy))
+        if (m < FLICK_REARM) flickArmed = true
+        if (m < FLICK || !flickArmed) return
+        if (kotlin.math.abs(gx) > kotlin.math.abs(gy)) next(if (gx > 0) -.6f else .6f, -.45f)
+        else next(0f, if (gy > 0) -1.5f else .6f)
     }
 
-    /** Next colours, spreading out from (x, y) in screen pixels. False while a change is still running. */
-    fun next(x: Float, y: Float): Boolean {
+    /** Next colours of the same family, spreading out from (x, y) in picture units. */
+    private fun next(x: Float, y: Float) {
         val now = SystemClock.uptimeMillis()
-        if (changeAt >= 0 && now - changeAt < CHANGE_MS) return false
+        if (changeAt >= 0 && now - changeAt < CHANGE_MS) return
+        flickArmed = false
         waveX = x; waveY = y
-        target = (target + 1) % PAL.size
+        target = family[(family.indexOf(target) + 1) % family.size]
         changeAt = now
-        return true
+        onChange?.accept(target)
     }
 
-    /** A faint stroke up through the petals, as after unlocking. */
-    fun brush() {
-        brushStart = SystemClock.uptimeMillis()
+    /** A big gust over the whole field, as after unlocking. */
+    fun gust() {
+        gustStart = SystemClock.uptimeMillis()
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -121,17 +137,31 @@ internal class PetalRenderer(context: Context, palette: Int, private val seed: I
         last = now
         // the wind repeats after 40 pi seconds (0.55 and 0.9 rad/s), so wrapping there keeps the float exact
         time = (time + dt) % (40 * PI)
-        vel += (((if (touchOn) 1f else 0f) - touch[2]) * 70 - vel * 7) * dt; touch[2] += vel * dt   // spring: petals wobble back
-        touch[0] = touchX / width - .5f; touch[1] = (.5f - touchY / height) * height / width
-        val b = brushStart
-        if (b >= 0 && !touchOn) {
-            val u = (now - b) / BRUSH_MS
-            if (u >= 1f) brushStart = -1L
-            else if (u > 0f) {
-                // an invisible finger from the bottom left up through the field, lighter than a real one
-                touch[0] = -.28f + u * .5f; touch[1] = -1.05f + u * 1.05f
-                touch[2] = maxOf(touch[2], sin(u * PI.toFloat()).pow(.5f) * BRUSH)
-            }
+        // finger: a soft spring, so the petals go down gently and wobble back slowly
+        val on = touchOn
+        vel += (((if (on) FINGER else 0f) - touch[2]) * 30 - vel * 5) * dt; touch[2] += vel * dt
+        val fx = touchX / width - .5f; val fy = (.5f - touchY / height) * height / width
+        if (on && !touchOnLast) { dragPos[0] = fx; dragPos[1] = fy; drag.fill(0f) }
+        touchOnLast = on
+        if (on && dt > 0f) {
+            // the finger's speed, smoothed: the petals are brushed over the way it moves
+            val k = 1 - kotlin.math.exp(-dt / .06f)
+            val nx = dragPos[0] + (fx - dragPos[0]) * k; val ny = dragPos[1] + (fy - dragPos[1]) * k
+            val vx = (nx - dragPos[0]) / dt * .35f; val vy = (ny - dragPos[1]) / dt * .35f
+            drag[0] += (vx - drag[0]) * k; drag[1] += (vy - drag[1]) * k
+            val l = sqrt(drag[0] * drag[0] + drag[1] * drag[1])
+            if (l > 1.2f) { drag[0] *= 1.2f / l; drag[1] *= 1.2f / l }
+            dragPos[0] = nx; dragPos[1] = ny
+        } else {
+            val k = kotlin.math.exp(-dt * 3f); drag[0] *= k; drag[1] *= k
+        }
+        touch[0] = dragPos[0]; touch[1] = dragPos[1]
+        val g = gustStart
+        gust[1] = 0f
+        if (g >= 0) {
+            val u = (now - g) / GUST_MS
+            if (u >= 1f) gustStart = -1L
+            else if (u > 0f) { gust[0] = -1.7f + u * 3.0f; gust[1] = GUST * sin(u * PI.toFloat()).pow(.3f) }
         }
         // tilt: a spring driven by the gyroscope, the readings get old between events
         val fade = kotlin.math.exp(-dt * 8f)
@@ -143,7 +173,7 @@ internal class PetalRenderer(context: Context, palette: Int, private val seed: I
         }
         if (target != palB && mix >= 1f) {
             palA = palB; palB = target; mix = 0f
-            wave[0] = waveX / width - .5f; wave[1] = (.5f - waveY / height) * height / width
+            wave[0] = waveX; wave[1] = waveY
         }
         if (mix < 1f) mix = min(mix + dt / (CHANGE_MS / 1000f), 1f)
         val f = field
@@ -198,7 +228,7 @@ internal class PetalRenderer(context: Context, palette: Int, private val seed: I
         glUniformMatrix4fv(u(p, "uShadowVP"), 1, false, S, 0); glUniform1f(u(p, "uTime"), t); glUniform1f(u(p, "uMix"), mix); glUniform1f(u(p, "uN"), 0f)
         glUniform3fv(u(p, "uColA"), 11, PAL[palA], 0); glUniform3fv(u(p, "uColB"), 11, PAL[palB], 0)
         glUniform4f(u(p, "uTouch"), touch[0], touch[1], touch[2], 0f); glUniform3f(u(p, "uWave"), wave[0], wave[1], 0f)
-        glUniform2f(u(p, "uTilt"), tilt[0], tilt[1])
+        glUniform2f(u(p, "uTilt"), tilt[0], tilt[1]); glUniform2f(u(p, "uDrag"), drag[0], drag[1]); glUniform2f(u(p, "uGust"), gust[0], gust[1])
         glUniform3fv(u(p, "uL"), 1, LD, 0); glUniform3fv(u(p, "uBgA"), 1, PAL_BG[palA], 0); glUniform3fv(u(p, "uBgB"), 1, PAL_BG[palB], 0)
         glUniform1i(u(p, "uShadow"), 0)
     }
@@ -281,11 +311,21 @@ internal class PetalRenderer(context: Context, palette: Int, private val seed: I
 
     companion object {
         private const val SM = 1024
-        private const val BRUSH_MS = 1400f
+        private const val GUST_MS = 1800f
+        /** Strength of the unlock gust and of a finger. */
+        private const val GUST = .8f
+        private const val FINGER = .85f
+        /** rad/s of a quick turn that changes the colours, and below which the next one can come. */
+        private const val FLICK = 3.5f
+        private const val FLICK_REARM = 1f
+        private val LIGHT = intArrayOf(0, 1, 2, 4, 6)
+        private val DARK = intArrayOf(3, 5)
+
+        /** Whether two palettes are both light or both dark. */
+        @JvmStatic
+        fun sameFamily(a: Int, b: Int) = (a in LIGHT) == (b in LIGHT)
         /** How long a colour change takes, as in the script. */
         private const val CHANGE_MS = 1600L
-        /** Strength of the unlock stroke; a finger is 1. */
-        private const val BRUSH = .45f
         private const val TILT = 6f
         private const val MAX_TILT = .45f
         /** Bump when build() changes, so old caches are not used. */
