@@ -1,23 +1,30 @@
 # S8 S9 Note Wallpapers
 
-The original wallpapers of the Galaxy S8, S9, S10+, Note 8, Note 9 and Note 10+ in one Android app.
+The original wallpapers of the Galaxy S8, S9, S10+, Note 8, Note 9, Note 10+, S20 and S21 Ultra in one Android app, and our own Reimagined ones.
 
 - 27 animated ones with Samsung's own animation: S8 (6), Note 8 (4), S9 (5), Note 9 (5), S10+ (7, including Mix). They change between lock and home screen when unlocking and follow the movement of the device
-- 2 video ones from the Note 10+. They run on the lock screen and come to rest after unlocking
-- 90 pictures: lock screens, home screens and the extra ones, 2560x2560 or larger
+- Reimagined, our own designs:
+  - Note 9 Reimagined (5 colours): thin contour lines on pure black made from Samsung's Note 9 lock picture, zooms in on unlock like the S9; regenerate data and thumbs with `python3 tools/n9_reimagined.py`
+  - Note 10 Reimagined (Silver, Black): real 3D glass, drawn live, reacts to tilting and swiping
+  - S20 Reimagined: the petal field of the S20 in 3D, drawn live (White, Black). The petals lean when the phone tilts, brush over under a finger, a gust goes over them on unlock, and a shake brings new colours. Plus 12 glass bubble loops in six styles, ray traced on a PC
+- 119 pictures: lock screens, home screens, DeX and the extra ones, 2560x2560 or larger
 - Dark edition for all live wallpapers and stills (Automatic with dark theme, Always, or Off), and a black edition of the S8 to Note 9 animations: only shapes and particles on black
 - Always-on display mode for Note 9 Reimagined, S8, Note 8 and S9 live wallpapers: slowly moving shapes and particles on pure black when the phone supports showing the lock screen wallpaper on AOD
-- Note 9 Reimagined (5 colours): our own design made from Samsung's Note 9 lock picture, thin contour lines on pure black, zooms in on unlock like the S9; regenerate data and thumbs with `python3 tools/n9_reimagined.py`
-- Phones and tablets, upright and sideways (S10+ and Note 10+ turn 90° on wide screens)
+- Phones and tablets, upright and sideways
 - Set as home screen, lock screen or both. On a phone, drag the picture to choose the visible part
-- No internet, no ads, no other libraries. The only permission is setting the wallpaper
+- No ads, no other libraries. The only permission is setting the wallpaper
 - Android 8.0 and newer
 
 <img src="docs/phone.png" height="420"> <img src="docs/tablet.png" height="420">
 
 ## Install
 
-Take the APK from [Releases](../../releases), about 220 MB.
+Take the APK from [Releases](../../releases):
+
+- `wallpapers-<version>.apk`, about 3 MB, loads the pictures of a phone when you open it (from the `packs` release here)
+- `wallpapers-<version>-full.apk` has all of them inside and needs no internet
+
+Version 3.0 is signed with a new key. If you have an older version, uninstall it first.
 
 ## Build
 
@@ -27,7 +34,7 @@ Needs JDK 17 or newer and the Android SDK (platform 36). Set `ANDROID_HOME`, the
 ./gradlew assembleFullRelease
 ```
 
-The APK is in `app/build/outputs/apk/full/release/`. Releases are built by the Release workflow (Actions tab, with a tag like `v2.4-beta5`) and signed with the private key in the repository secrets. A build without that key is signed with `app/shared.keystore` from the repo instead; it works, but does not install over an official release.
+The APK is in `app/build/outputs/apk/full/release/`. Releases are built by the Release workflow (Actions tab, with a tag like `v3.0`) and signed with the private key in the repository secrets. A build without that key is signed with `app/shared.keystore` from the repo instead; it works, but does not install over an official release.
 
 ### Small version with downloads
 
