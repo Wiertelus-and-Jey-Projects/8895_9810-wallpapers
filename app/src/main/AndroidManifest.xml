@@ -287,6 +287,32 @@
                 android:resource="@xml/n9_live_silver" />
         </service>
         <service
+            android:name=".N10ReLive$Black"
+            android:exported="true"
+            android:label="Note 10 Reimagined Black"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n10_re_live_black">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n10_re_live_black" />
+        </service>
+        <service
+            android:name=".N10ReLive$Silver"
+            android:exported="true"
+            android:label="Note 10 Reimagined Silver"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n10_re_live_silver">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n10_re_live_silver" />
+        </service>
+        <service
             android:name=".N9ReLive$Black"
             android:exported="true"
             android:label="Note 9 Reimagined Black"

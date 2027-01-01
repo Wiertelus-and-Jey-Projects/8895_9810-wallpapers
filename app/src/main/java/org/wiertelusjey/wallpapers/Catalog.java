@@ -58,6 +58,7 @@ final class Catalog {
             new Section("Extra", "s10_extra_", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10")),
         new Phone("n10", "Galaxy Note 10+",
             new Section("Animated", "n10_live_", "silver", "black"),
+            new Section("Note 10 Reimagined", "n10_re_live_", "silver", "black"),
             new Section("Lock screen", "n10_lock_", "aqua", "sunset", "silver", "blue", "pink", "black"),
             new Section("Home screen", "n10_home_", "aqua", "sunset", "silver", "blue", "pink", "black")),
     };
@@ -72,7 +73,10 @@ final class Catalog {
         int at = name.indexOf("_live_");
         if (at < 0) return null;
         String prefix = name.substring(0, at);
-        String cls = "n9_re".equals(prefix) ? "N9Re" : prefix.toUpperCase(Locale.ROOT);
+        // n9_re_live_blue is N9ReLive$Blue
+        String cls = prefix.endsWith("_re")
+                ? prefix.substring(0, prefix.length() - 3).toUpperCase(Locale.ROOT) + "Re"
+                : prefix.toUpperCase(Locale.ROOT);
         String color = name.substring(at + 6);
         return new ComponentName(context, "org.wiertelusjey.wallpapers."
                 + cls + "Live$"

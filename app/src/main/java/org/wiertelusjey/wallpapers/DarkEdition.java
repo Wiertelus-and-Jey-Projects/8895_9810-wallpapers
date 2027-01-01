@@ -91,7 +91,7 @@ final class DarkEdition {
 
     /** How much of the dark edition a picture needs: 1 for a bright one, less for one that is dark already. */
     static float strength(Context context, String name) {
-        if (name.startsWith("n9_re_")) return 0f;
+        if (name.startsWith("n9_re_") || name.startsWith("n10_re_")) return 0f;
         try (InputStream in = context.getAssets().open(Catalog.thumb(name))) {
             BitmapFactory.Options small = new BitmapFactory.Options();
             small.inSampleSize = 16;
