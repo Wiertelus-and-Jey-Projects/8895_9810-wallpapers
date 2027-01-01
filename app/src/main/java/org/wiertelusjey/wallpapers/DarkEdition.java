@@ -35,7 +35,7 @@ final class DarkEdition {
     private static final float TINT_G = 0.97f;
     private static final float TINT_B = 1.06f;
 
-    /** GLSL helper shared by DarkPass, S10Live and N10Live. */
+    /** GLSL helper shared by DarkPass and S10Live. */
     static final String GLSL_FUNC =
             "vec3 applyDark(vec3 c, float amount, vec2 frag) {\n"
             + "    if (amount <= 0.0) return c;\n"
@@ -91,7 +91,7 @@ final class DarkEdition {
 
     /** How much of the dark edition a picture needs: 1 for a bright one, less for one that is dark already. */
     static float strength(Context context, String name) {
-        if (name.startsWith("n9_re_") || name.startsWith("n10_re_")) return 0f;
+        if (name.startsWith("n9_re_") || name.startsWith("n10_re_") || name.startsWith("s20_re_")) return 0f;
         try (InputStream in = context.getAssets().open(Catalog.thumb(name))) {
             BitmapFactory.Options small = new BitmapFactory.Options();
             small.inSampleSize = 16;

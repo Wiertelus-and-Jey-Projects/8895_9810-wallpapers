@@ -3,7 +3,6 @@ package org.wiertelusjey.wallpapers;
 import android.app.DownloadManager;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.content.res.AssetFileDescriptor;
 import android.content.res.AssetManager;
 import android.database.Cursor;
 import android.net.Uri;
@@ -126,24 +125,6 @@ public final class Packs {
         }
         zip.close();
         throw new FileNotFoundException(name);
-    }
-
-    /** A video. The player needs a file, so from a downloaded pack it is copied once. */
-    static AssetFileDescriptor video(Context context, String name) throws IOException {
-        String id = idOf(name);
-        if (bundled(context, id)) return context.getAssets().openFd("bundled/" + id + "/" + name + ".mp4");
-        File pack = file(context, get(context, id));
-        File copy = new File(context.getCacheDir(), pack.getName() + "-" + name + ".mp4");
-        if (!copy.exists()) {
-            File part = new File(copy.getPath() + ".part");
-            try (ZipFile zip = new ZipFile(pack); FileOutputStream out = new FileOutputStream(part)) {
-                ZipEntry entry = zip.getEntry(name + ".mp4");
-                if (entry == null) throw new FileNotFoundException(name);
-                copy(zip.getInputStream(entry), out);
-            }
-            if (!part.renameTo(copy)) throw new IOException("no access to the storage");
-        }
-        return new AssetFileDescriptor(ParcelFileDescriptor.open(copy, ParcelFileDescriptor.MODE_READ_ONLY), 0, copy.length());
     }
 
     static InputStream picture(Context context, String name) throws IOException {

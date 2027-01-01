@@ -313,6 +313,32 @@
                 android:resource="@xml/n10_re_live_black" />
         </service>
         <service
+            android:name=".S20ReLive$White"
+            android:exported="true"
+            android:label="S20 Reimagined White"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s20_re_live_white">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s20_re_live_white" />
+        </service>
+        <service
+            android:name=".S20ReLive$Black"
+            android:exported="true"
+            android:label="S20 Reimagined Black"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s20_re_live_black">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s20_re_live_black" />
+        </service>
+        <service
             android:name=".N9ReLive$Black"
             android:exported="true"
             android:label="Note 9 Reimagined Black"
@@ -376,19 +402,6 @@
             <meta-data
                 android:name="android.service.wallpaper"
                 android:resource="@xml/n9_re_live_silver" />
-        </service>
-        <service
-            android:name=".N10Live$Silver"
-            android:exported="true"
-            android:label="Note 10+ Silver"
-            android:permission="android.permission.BIND_WALLPAPER"
-            android:process=":n10_live_silver">
-            <intent-filter>
-                <action android:name="android.service.wallpaper.WallpaperService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.service.wallpaper"
-                android:resource="@xml/n10_live_silver" />
         </service>
         <service
             android:name=".S10Live$Coral"
@@ -480,19 +493,6 @@
             <meta-data
                 android:name="android.service.wallpaper"
                 android:resource="@xml/s10_live_mix" />
-        </service>
-        <service
-            android:name=".N10Live$Black"
-            android:exported="true"
-            android:label="Note 10+ Black"
-            android:permission="android.permission.BIND_WALLPAPER"
-            android:process=":n10_live_black">
-            <intent-filter>
-                <action android:name="android.service.wallpaper.WallpaperService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.service.wallpaper"
-                android:resource="@xml/n10_live_black" />
         </service>
     </application>
 </manifest>

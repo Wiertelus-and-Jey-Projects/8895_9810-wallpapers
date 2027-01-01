@@ -57,11 +57,11 @@ final class Catalog {
             new Section("More colours", "s10_more_", "white", "black", "green", "blue", "pink", "yellow"),
             new Section("Extra", "s10_extra_", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10")),
         new Phone("n10", "Galaxy Note 10+",
-            new Section("Animated", "n10_live_", "silver", "black"),
             new Section("Note 10 Reimagined", "n10_re_live_", "silver", "black"),
             new Section("Lock screen", "n10_lock_", "aqua", "sunset", "silver", "blue", "pink", "black"),
             new Section("Home screen", "n10_home_", "aqua", "sunset", "silver", "blue", "pink", "black")),
         new Phone("s20", "Galaxy S20",
+            new Section("S20 Reimagined", "s20_re_live_", "white", "black"),
             new Section("Wallpapers", "s20_home_", "bubbles", "lilac", "lilac_light", "blue", "blue_light",
                     "pink", "pink_light", "bubbles_2", "bubbles_3"),
             new Section("DeX", "s20_dex_", "lilac", "blue", "pink", "bubbles")),
@@ -73,7 +73,7 @@ final class Catalog {
 
     static String thumb(String name) {
         if ("s10_live_mix".equals(name)) return "thumb/s10_extra_1.webp";
-        return "thumb/" + (name.startsWith("n10_") ? name : name.replace("_live_", "_lock_")) + ".webp";
+        return "thumb/" + (name.startsWith("n10_") || name.startsWith("s20_re_") ? name : name.replace("_live_", "_lock_")) + ".webp";
     }
 
     /** The service of an animated one, or null: s8_live_blue is S8Live$Blue. */

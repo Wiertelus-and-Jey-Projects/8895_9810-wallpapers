@@ -300,10 +300,10 @@ abstract class LiveWallpaper extends WallpaperService {
         }
 
         private boolean isBlack() {
-            // The S10+, Note 10+ and Note 9 Reimagined do not have a background to leave out.
+            // The S10+, Note 10+, Note 9 Reimagined and S20 Reimagined do not have a background to leave out.
             return DarkEdition.mode(LiveWallpaper.this) == DarkEdition.BLACK
                     && !picture().startsWith("s10_") && !picture().startsWith("n10_")
-                    && !picture().startsWith("n9_re_");
+                    && !picture().startsWith("n9_re_") && !picture().startsWith("s20_re_");
         }
 
         private void syncDark(boolean animate) {
@@ -448,8 +448,9 @@ abstract class LiveWallpaper extends WallpaperService {
         }
 
         private String homePicture() {
-            // The S10+, Note 10+ and Note 9 Reimagined show the same thumb on both screens.
+            // The S10+, Note 10+, Note 9 Reimagined and S20 Reimagined show the same thumb on both screens.
             return picture().startsWith("s10_") || picture().startsWith("n10_") || picture().startsWith("n9_re_")
+                    || picture().startsWith("s20_re_")
                     ? picture() : picture().replace("_lock_", "_home_");
         }
 
