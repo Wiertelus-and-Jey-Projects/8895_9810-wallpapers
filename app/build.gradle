@@ -11,14 +11,14 @@ android {
         versionName '3.0'
     }
     buildFeatures { buildConfig true }
-    // full: all pictures inside. small: loads them from PACKS_URL, see tools/packs.py.
+    // full: everything inside. lite: the animated wallpapers inside, pictures and bubble videos from PACKS_URL, see tools/packs.py.
     flavorDimensions 'pictures'
     productFlavors {
         full {
             dimension 'pictures'
             buildConfigField 'String', 'PACKS_URL', '""'
         }
-        small {
+        lite {
             dimension 'pictures'
             buildConfigField 'String', 'PACKS_URL', "\"${project.findProperty('packsUrl') ?: 'https://github.com/Wiertelus-and-Jey-Projects/8895_9810-wallpapers/releases/download/packs/'}\""
         }

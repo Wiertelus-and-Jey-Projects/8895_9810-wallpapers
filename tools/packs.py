@@ -16,9 +16,12 @@ for old in out.glob("*.zip"):
     old.unlink()
 packs = []
 for name in ("s8", "s9", "n8", "n9", "s10", "n10", "s20", "s21u"):
+    files = sorted((root / "packs" / name).iterdir()) if (root / "packs" / name).exists() else []
+    if not files:
+        continue  # everything of this phone is in the app (app/src/main/assets/anim/)
     temp = out / f"{name}.tmp"
     with zipfile.ZipFile(temp, "w", zipfile.ZIP_STORED) as pack:
-        for file in sorted((root / "packs" / name).iterdir()):
+        for file in files:
             pack.writestr(zipfile.ZipInfo(file.name, (2017, 1, 1, 0, 0, 0)), file.read_bytes())
     data = temp.read_bytes()
     digest = hashlib.sha256(data).hexdigest()

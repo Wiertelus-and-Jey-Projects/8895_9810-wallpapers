@@ -21,8 +21,8 @@ The original wallpapers of the Galaxy S8, S9, S10+, Note 8, Note 9, Note 10+, S2
 
 Take the APK from [Releases](../../releases):
 
-- `wallpapers-<version>.apk`, about 3 MB, loads the pictures of a phone when you open it (from the `packs` release here)
-- `wallpapers-<version>-full.apk` has all of them inside and needs no internet
+- `wallpapers-<version>_lite.apk`, about 55 MB, has the animated wallpapers inside and loads the pictures and bubble videos of a phone when you open it (from the `packs` release here)
+- `wallpapers-<version>_full.apk` has everything inside and needs no download
 
 Version 3.0 is signed with a new key. If you have an older version, uninstall it first.
 
@@ -36,13 +36,13 @@ Needs JDK 17 or newer and the Android SDK (platform 36). Set `ANDROID_HOME`, the
 
 The APK is in `app/build/outputs/apk/full/release/`. Releases are built by the Release workflow (Actions tab, with a tag like `v3.0`) and signed with the private key in the repository secrets. A build without that key is signed with `app/shared.keystore` from the repo instead; it works, but does not install over an official release.
 
-### Small version with downloads
+### Lite version with downloads
 
-`small` is the same app without the pictures. It loads the pictures of a phone when somebody wants them, and checks them with the hashes in `packs.json`. The packs are the files of the GitHub release `packs`; their names hold their hash, so new packs never break older apps.
+`lite` is the same app without the pictures and bubble videos; the files of the animated wallpapers are in both (`app/src/main/assets/anim/`), so those work without a download. It loads the pictures of a phone when somebody wants them, and checks them with the hashes in `packs.json`. The packs are the files of the GitHub release `packs`; their names hold their hash, so new packs never break older apps.
 
 1. `python3 tools/packs.py` after every change in `packs/`. It writes the zips to `build/packs/`
 2. `gh release upload packs build/packs/*.zip --clobber`
-3. `./gradlew assembleSmallRelease` (another place: `-PpacksUrl=https://server/folder/`)
+3. `./gradlew assembleLiteRelease` (another place: `-PpacksUrl=https://server/folder/`)
 
 ## Where the pictures come from
 

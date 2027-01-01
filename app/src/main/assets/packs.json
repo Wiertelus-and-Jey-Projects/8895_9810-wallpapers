@@ -1,23 +1,18 @@
 [
  {
   "id": "s8",
-  "size": 60409328,
-  "sha256": "9209f545a2792964a47349e56d5a37dec490653e8a57f3abe2a333ab54f9202d"
+  "size": 51532799,
+  "sha256": "1c1ebf9990b8352199cf0a035c5b7750e0fed1620549393a5265df343f3c5947"
  },
  {
   "id": "s9",
-  "size": 22177669,
-  "sha256": "233da8ae156185425c442bc4bb3a495ea067452d070f6074d296ef259ec56e5b"
+  "size": 18336054,
+  "sha256": "cb76b87c64cfc9d8fd0e4ad0b7db3ce3dbf617f007b49a290d89e6506b85a510"
  },
  {
   "id": "n8",
-  "size": 36650830,
-  "sha256": "bfada88bdbd9f956eb5490e03727191ea26e4ba64863088db84bd93909c7aca4"
- },
- {
-  "id": "n9",
-  "size": 20239348,
-  "sha256": "a4876c5a0c05ec9b1cb63229de0a8218727cf7904202e35c5dfd8b4790932d84"
+  "size": 22444402,
+  "sha256": "0d1c7ab7a8200d4dd6a7e36fae9d675a44ec27d6c48cec61cb220243027bdef0"
  },
  {
   "id": "s10",
@@ -31,8 +26,8 @@
  },
  {
   "id": "s20",
-  "size": 27113214,
-  "sha256": "7f68fe06c1f31e0b8e3cbf59b57b71aa3b1cc970e2ba4fbf5f39d42f6f10f826"
+  "size": 132862956,
+  "sha256": "e2af1f314a5e54961342b9b6bf52e1300be589f79673de87a379b386a5b10762"
  },
  {
   "id": "s21u",

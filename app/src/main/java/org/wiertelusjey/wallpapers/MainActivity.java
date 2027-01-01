@@ -332,7 +332,7 @@ public class MainActivity extends Activity {
 
     private void open(String name) {
         for (Catalog.Phone phone : Catalog.PHONES) {
-            if (!phone.id.equals(Packs.idOf(name)) || Packs.ready(this, phone.id)) continue;
+            if (!phone.id.equals(Packs.idOf(name)) || Packs.ready(this, phone.id) || !Packs.needsPack(name)) continue;
             if (!Packs.downloading(this, phone.id)) askDownload(phone);
             return;
         }
@@ -420,7 +420,7 @@ public class MainActivity extends Activity {
                 cell.setVisibility(View.VISIBLE);
                 cell.setContentDescription(name.replace('_', ' '));
                 cell.setOnClickListener(v -> open(name));
-                cell.setAlpha(ready ? 1 : 0.5f);
+                cell.setAlpha(ready || !Packs.needsPack(name) ? 1 : 0.5f);
                 load(cell, name);
             }
             return line;
@@ -503,7 +503,7 @@ public class MainActivity extends Activity {
 
         private void bindButton(Button button, Catalog.Phone phone) {
             MainActivity activity = MainActivity.this;
-            button.setVisibility(Packs.bundled(activity, phone.id) ? View.GONE : View.VISIBLE);
+            button.setVisibility(Packs.bundled(activity, phone.id) || !Packs.has(activity, phone.id) ? View.GONE : View.VISIBLE);
             button.setEnabled(!installing.contains(phone.id));
             if (Packs.ready(activity, phone.id)) {
                 button.setText(R.string.remove);
@@ -516,12 +516,8 @@ public class MainActivity extends Activity {
                     watchDownloads();
                 });
             } else {
-                button.setText(getString(R.string.download_size,
-                        Formatter.formatShortFileSize(activity, Packs.get(activity, phone.id).size)));
-                button.setOnClickListener(v -> {
-                    Packs.download(activity, phone.id);
-                    watchDownloads();
-                });
+                // No download button: nothing has to be loaded up front, tapping a picture asks for it
+                button.setVisibility(View.GONE);
             }
         }
 

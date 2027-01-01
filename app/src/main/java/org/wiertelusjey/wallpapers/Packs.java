@@ -91,8 +91,14 @@ public final class Packs {
         });
     }
 
+    /** Whether the phone has a pack; one whose files are all in anim/ has none. */
+    static boolean has(Context context, String id) {
+        for (Pack pack : all(context)) if (pack.id.equals(id)) return true;
+        return false;
+    }
+
     static boolean ready(Context context, String id) {
-        return bundled(context, id) || file(context, get(context, id)).exists();
+        return bundled(context, id) || !has(context, id) || file(context, get(context, id)).exists();
     }
 
     /** The hash is in the name, so a new version of a pack is a new file. */
@@ -100,8 +106,24 @@ public final class Packs {
         return new File(context.getFilesDir(), pack.id + "-" + pack.sha256.substring(0, 12) + ".zip");
     }
 
+    /** Whether a wallpaper of the list needs its phone's pack. The animated ones carry their files in the app (anim/). */
+    static boolean needsPack(String name) {
+        if (!name.contains("_live_")) return true;
+        if (name.startsWith("s10_live_")) return true; // animates the lock pictures
+        // the S20 bubbles are videos, only the petals are drawn
+        return name.startsWith("s20_re_live_") && !name.endsWith("_white") && !name.endsWith("_black");
+    }
+
     /** A picture by its name without ending. */
     static InputStream open(Context context, String id, String name) throws IOException {
+        // the files of the animated wallpapers are in the app itself
+        for (String ending : ENDINGS) {
+            try {
+                return context.getAssets().open("anim/" + name + ending, AssetManager.ACCESS_STREAMING);
+            } catch (FileNotFoundException e) {
+                // not one of them
+            }
+        }
         if (bundled(context, id)) {
             for (String ending : ENDINGS) {
                 try {

@@ -49,6 +49,11 @@ public abstract class S20ReLive extends LiveWallpaper {
     }
 
     @Override
+    boolean needsPack() {
+        return palette == BUBBLES; // the videos
+    }
+
+    @Override
     Scene createScene(SurfaceHolder holder) {
         if (palette == BUBBLES) return new BubbleScene(this, holder, "s20_bubbles_" + color.replace("bubbles", "clear"));
         return new Petals(holder);

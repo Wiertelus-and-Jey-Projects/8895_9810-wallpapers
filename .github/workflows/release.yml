@@ -35,16 +35,16 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./gradlew assembleSmallRelease assembleFullRelease
+        run: ./gradlew assembleLiteRelease assembleFullRelease
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: |
           version=${TAG#v}
-          cp app/build/outputs/apk/small/release/app-small-release.apk "wallpapers-$version.apk"
-          cp app/build/outputs/apk/full/release/app-full-release.apk "wallpapers-$version-full.apk"
+          cp app/build/outputs/apk/lite/release/app-lite-release.apk "wallpapers-${version}_lite.apk"
+          cp app/build/outputs/apk/full/release/app-full-release.apk "wallpapers-${version}_full.apk"
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --title "$version" \
-            --notes "wallpapers-$version.apk loads the pictures of a phone when you open it. The -full APK has all of them inside." \
+            --notes "wallpapers-${version}_lite.apk has the animated wallpapers inside and downloads the pictures and bubble videos of a phone when you open it. wallpapers-${version}_full.apk has everything inside." \
             $([ "${{ inputs.prerelease }}" = true ] && echo --prerelease)
-          gh release upload "$TAG" "wallpapers-$version.apk" "wallpapers-$version-full.apk" --clobber
+          gh release upload "$TAG" "wallpapers-${version}_lite.apk" "wallpapers-${version}_full.apk" --clobber

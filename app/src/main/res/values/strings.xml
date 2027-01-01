@@ -10,7 +10,6 @@
     <string name="blocked">This device does not allow changing the wallpaper</string>
     <string name="no_live">This device has no animated wallpapers</string>
     <string name="download">Download</string>
-    <string name="download_size">Download %1$s</string>
     <string name="download_ask">Download the wallpapers of this phone (%1$s)?</string>
     <string name="downloading">%1$d %% · Cancel</string>
     <string name="download_failed">Download failed: %1$s</string>

@@ -60,6 +60,11 @@ abstract class LiveWallpaper extends WallpaperService {
         default void aodTick(int step) {}
     }
 
+    /** Whether this wallpaper needs its phone's pack; most animated ones carry their files in the app. */
+    boolean needsPack() {
+        return false;
+    }
+
     /** Whether this wallpaper has an always-on display mode. */
     boolean supportsAod() {
         return false;
@@ -160,7 +165,7 @@ abstract class LiveWallpaper extends WallpaperService {
             strength = DarkEdition.strength(LiveWallpaper.this, picture());
             DarkPass.amount = dark ? strength : 0f;
             // After "remove" or on a restored phone the pack can be missing.
-            scene = Packs.ready(LiveWallpaper.this, Packs.idOf(picture())) ? createScene(holder) : new Still();
+            scene = !needsPack() || Packs.ready(LiveWallpaper.this, Packs.idOf(picture())) ? createScene(holder) : new Still();
             if (!isPreview()) {
                 IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
                 filter.addAction(Intent.ACTION_SCREEN_ON);
