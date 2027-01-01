@@ -47,7 +47,7 @@ public final class Packs {
         }
     }
 
-    private static final String[] ENDINGS = {".jpg", ".webp"};
+    private static final String[] ENDINGS = {".jpg", ".webp", ".bin"};
     private static List<Pack> all;
 
     private Packs() {}
