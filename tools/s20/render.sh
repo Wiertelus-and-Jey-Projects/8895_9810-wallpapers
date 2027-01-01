@@ -15,5 +15,5 @@ wait $srv
 kill $cr 2>/dev/null
 rm -rf render.html $2/.profile
 names=(clear prism neon amber deepsea ice)
-ffmpeg -v error -y -framerate 60 -i $2/%05d.png -c:v libx265 -preset slow -crf 24 -pix_fmt yuv420p10le -tag:v hvc1 \
+ffmpeg -v error -y -framerate 60 -i $2/%05d.png -c:v libx265 -preset slow -crf 24 -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -tag:v hvc1 \
   -x265-params "keyint=60:log-level=error" -movflags +faststart ../../packs/s20/s20_bubbles_$names[$(($1 + 1))].mp4

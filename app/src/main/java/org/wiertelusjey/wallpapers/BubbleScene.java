@@ -190,7 +190,8 @@ final class BubbleScene implements LiveWallpaper.Scene, GLSurfaceView.Renderer, 
             + "    vec3 f = at(vec2(clamp(p.x * 2.0 / 3.0, uEdge.x, 2.0 / 3.0 - uEdge.x), clamp(p.y, uEdge.y, 1.0 - uEdge.y)));\n"
             + "    float a = at(vec2(clamp(2.0 / 3.0 + p.x / 3.0, 2.0 / 3.0 + uEdge.x, 1.0 - uEdge.x), clamp(0.5 + p.y * 0.5, 0.5 + uEdge.y, 1.0 - uEdge.y))).g;\n"
             + "    vec3 b = at(vec2(clamp(2.0 / 3.0 + q.x / 3.0, 2.0 / 3.0 + uEdge.x, 1.0 - uEdge.x), clamp(q.y * 0.5, uEdge.y, 0.5 - uEdge.y)));\n"
-            + "    vec3 c = pow(f, vec3(2.2)) + pow(b, vec3(2.2)) * (1.0 - clamp(a, 0.0, 1.0));\n"
+            // video black can come out a little below 0, and pow() of that is undefined
+            + "    vec3 c = pow(max(f, 0.0), vec3(2.2)) + pow(max(b, 0.0), vec3(2.2)) * (1.0 - clamp(a, 0.0, 1.0));\n"
             + "    gl_FragColor = vec4(pow(min(c, vec3(1.0)), vec3(1.0 / 2.2)), 1.0);\n"
             + "}\n";
 
