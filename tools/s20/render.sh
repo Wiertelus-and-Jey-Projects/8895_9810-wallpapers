@@ -12,7 +12,7 @@ chromium --headless=new --no-sandbox --enable-gpu --ignore-gpu-blocklist --use-a
   "http://127.0.0.1:$port/render.html?f=0-1199&p=$1&q=${3:-3}&w=1440&h=3200&r=60" >/dev/null 2>&1 &
 cr=$!
 wait $srv
-kill $cr 2>/dev/null
+kill $cr 2>/dev/null; wait $cr 2>/dev/null
 rm -rf render.html $2/.profile
 names=(clear prism neon amber deepsea ice)
 ffmpeg -v error -y -framerate 60 -i $2/%05d.png -c:v libx265 -preset slow -crf 24 -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -tag:v hvc1 \

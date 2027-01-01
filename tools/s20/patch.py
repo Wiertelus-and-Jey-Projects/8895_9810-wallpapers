@@ -16,4 +16,8 @@ rep("let A=R[4],B=R[5];", "let A=R[4],B=R[5];if(!BK||BK.w!=W>>1){BK=fbo(W>>1,H>>
 rep("LY.forEach((l,L)=>{const q=place", "LY.forEach((l,L)=>{if(L==2)full(PC,A,BK);const q=place")
 rep("  full(PC,src,A,true)});\n full(PF,A,null)};", "  full(PC,src,A,true);if(L>=2)full(PC,src,FR,true)});\n VP=[0,0,W,H];full(PF,FR,null);VP=[W,H>>1,W>>1,H>>1];full(PA,FR,null);VP=[W,0,W>>1,H>>1];full(PF,BK,null)};")
 rep("await log('ms '", "const di=g.getExtension('WEBGL_debug_renderer_info');await log((di?g.getParameter(di.UNMASKED_RENDERER_WEBGL):'?')+' ms '")
+# balls keep apart: overlapping balls merge into one piece of glass, which looked like clipping and
+# made most of the flicker (light caught inside the merged glass is noisy)
+rep("k=(o.r+r)*(.56+Rn()*.18)", "k=(o.r+r)*(.88+Rn()*.12)")
+rep("<(q.r+r)*.52))continue", "<(q.r+r)*.85))continue")
 open(sys.argv[2], "w").write(s)
