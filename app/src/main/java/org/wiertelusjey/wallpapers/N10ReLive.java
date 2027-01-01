@@ -72,8 +72,10 @@ public abstract class N10ReLive extends LiveWallpaper {
         private static final double STEP = 1.0 / 60.0; // the video has 60 fps
         /** 15 s forward, 15 s back, so frame numbers repeat after this many. */
         private static final long LOOP_FRAMES = 1800;
-        /** The AOD moves 1/30 s of the animation per second, barely. */
-        private static final double AOD_STEP = 2 * STEP;
+        /** The AOD is a still picture: only the burn-in drift moves it, once a minute. */
+        private static final int AOD_DRIFT_TICKS = 60;
+        /** Out of the AOD the glass starts moving again within this time. */
+        private static final long RESUME_MS = 900L;
         /** Drawn this wide across the short side, then polished to twice that. */
         private static final int SCENE_SIDE = 540;
 
@@ -94,6 +96,9 @@ public abstract class N10ReLive extends LiveWallpaper {
         private float homeFrom, zoomFrom;
         private boolean flash;
         private float in, home, boost = 1f, alpha;
+        /** Leaving the AOD: the still picture comes to life, no fade from black. */
+        private boolean fromAod;
+        private long resumeStartMs;
 
         // Read by the GL thread
         private volatile double time = 37.0; // a nice shape to start with
@@ -180,8 +185,13 @@ public abstract class N10ReLive extends LiveWallpaper {
             if (!running) return;
             float dt = lastFrameNanos == 0 ? 0f : Math.min(0.1f, (nanos - lastFrameNanos) / 1e9f);
             lastFrameNanos = nanos;
-            time += dt * speed;
             long now = SystemClock.uptimeMillis();
+            float resume = Math.min(1f, (now - resumeStartMs) / (float) RESUME_MS);
+            time += dt * speed * ease.getInterpolation(resume);
+            // The burn-in drift of the AOD goes back to the middle.
+            float back = (float) Math.exp(-dt * 4f);
+            shiftX *= back;
+            shiftY *= back;
             if (entering) {
                 float t = Math.min(1f, (now - enterStartMs) / (float) ENTER_MS);
                 in = easeOut.getInterpolation(t);
@@ -244,6 +254,7 @@ public abstract class N10ReLive extends LiveWallpaper {
         public void black() {
             if (mode == BLACK && !aodActive) return;
             mode = BLACK;
+            fromAod = false;
             stop();
             entering = false;
             sweeping = false;
@@ -261,12 +272,23 @@ public abstract class N10ReLive extends LiveWallpaper {
         public void lock() {
             if (mode == LOCK && !aodActive) return;
             int prev = mode;
+            fromAod = prev == NONE && fromAod;
             mode = LOCK;
             alpha = 1f;
             if (prev == HOME) {
                 in = 1f;
                 entering = false;
                 startSweep(HOME_MS, false);
+            } else if (fromAod) {
+                // The AOD picture is already there: it just starts to move.
+                in = 1f;
+                entering = false;
+                home = 0f;
+                zoom = 1f;
+                boost = 1f;
+                speed = LOCK_SPEED;
+                sweeping = false;
+                resumeStartMs = SystemClock.uptimeMillis();
             } else {
                 home = 0f;
                 zoom = 1f;
@@ -287,11 +309,13 @@ public abstract class N10ReLive extends LiveWallpaper {
         @Override
         public void home() {
             if (mode == HOME && !aodActive) return;
+            fromAod = mode == NONE && fromAod;
             mode = HOME;
             alpha = 1f;
             in = 1f;
             entering = false;
             // From the lock screen, the AOD (NONE) or a dark screen: zoom in like the S9.
+            if (fromAod) resumeStartMs = SystemClock.uptimeMillis();
             startSweep(UNLOCK_MS, true);
             updateLevel();
             if (visible && !aodActive) {
@@ -305,10 +329,9 @@ public abstract class N10ReLive extends LiveWallpaper {
             aodActive = active;
             aodFrame = active;
             if (!active) {
-                // The surface still shows the AOD look: whatever comes next must draw anew.
+                // The surface still shows the AOD picture: lock or home carry on from it.
                 mode = NONE;
-                shiftX = 0f;
-                shiftY = 0f;
+                fromAod = true;
                 return;
             }
             stop();
@@ -321,7 +344,7 @@ public abstract class N10ReLive extends LiveWallpaper {
             alpha = 1f;
             shiftX = 0f;
             shiftY = 0f;
-            // On a drawn frame, so one frame per tick is enough.
+            // On a drawn frame: it is drawn once, the drift only moves it.
             time = Math.floor(time / STEP) * STEP;
             updateLevel();
             visible(true);
@@ -330,10 +353,9 @@ public abstract class N10ReLive extends LiveWallpaper {
 
         @Override
         public void aodTick(int step) {
-            if (!aodActive) return;
-            time += AOD_STEP;
-            // Slowly drift a few px over several minutes against burn-in.
-            float angle = step * 0.025f;
+            if (!aodActive || step % AOD_DRIFT_TICKS != 0) return;
+            // Drift a few px over an hour against burn-in.
+            float angle = step / AOD_DRIFT_TICKS * 0.6f;
             float side = Math.max(1, Math.min(viewW, viewH));
             shiftX = (float) Math.sin(angle) * 8f / side;
             shiftY = (float) Math.cos(angle * 0.7f) * 8f / side;
