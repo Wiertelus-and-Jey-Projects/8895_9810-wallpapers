@@ -26,10 +26,13 @@ import javax.microedition.khronos.opengles.GL10;
  * neural net (hash-grid features in packs/n10/n10_re_net.bin, weights in
  * res/raw/n10re_net_frag.glsl) gives the colour of any pixel at any moment.
  *
- * The net is too slow for every frame, so it draws 30 frames per second of the
- * animation at its own size, a slice per screen frame, and takes the grain out
- * of each. The screen then shows a blend of the two frames around the current
- * moment, scaled up, at the full refresh rate.
+ * For each frame the 7 levels of the hash grid are first laid out for that
+ * moment, one texel per grid node; the net then needs 7 filtered reads per
+ * pixel instead of 56 scattered ones. It draws 60 frames per second of the
+ * animation at its own size, a slice per screen frame, and polishes each into
+ * a frame of twice the size (smooth edges, no grain). The screen then shows a
+ * blend of the two frames around the current moment, scaled up, at the full
+ * refresh rate.
  */
 public abstract class N10ReLive extends LiveWallpaper {
     private final String color;
@@ -69,11 +72,11 @@ public abstract class N10ReLive extends LiveWallpaper {
         private static final float LOCK_SPEED = 1f;    // animation seconds per real second
         private static final float HOME_SPEED = 0.5f;
         /** Animation time between two frames from the net. */
-        private static final double STEP = 1.0 / 30.0;
+        private static final double STEP = 1.0 / 60.0; // the video has 60 fps
         /** The video: 15 s forward, 15 s back, so frame numbers repeat after this many. */
-        private static final long LOOP_FRAMES = 900;
-        /** The AOD moves one frame per second, barely. */
-        private static final double AOD_STEP = STEP;
+        private static final long LOOP_FRAMES = 1800;
+        /** The AOD moves 1/30 s of the animation per second, barely. */
+        private static final double AOD_STEP = 2 * STEP;
         /** The net holds about this much detail across the short side. */
         private static final int NET_SIDE = 420;
         private static final int NET_W = 2048, NET_H = 970;
@@ -105,8 +108,13 @@ public abstract class N10ReLive extends LiveWallpaper {
         private volatile boolean aodFrame;
 
         // GL thread
-        private int netProgram, netRes, netTime, netSampler;
-        private int cleanProgram, cleanFrame, cleanStep;
+        private int netProgram, netRes;
+        private final int[] netLevel = new int[7];
+        private int bakeProgram, bakeNet, bakeLevel, bakeT;
+        /** Grid nodes of each level across and down (RES.xy + 1 in the shaders). */
+        private final int[][] levelSize = {{11, 22}, {19, 39}, {34, 70}, {61, 127}, {110, 231}, {199, 419}, {361, 761}};
+        private final int[] levelTex = new int[7], levelBuf = new int[7];
+        private int cleanProgram, cleanFrame, cleanStep, cleanOut;
         private int showProgram, showA, showB, showMix, showZoom, showShift, showLevel;
         private int netTex;
         private int rawTex, rawBuf;
@@ -114,9 +122,9 @@ public abstract class N10ReLive extends LiveWallpaper {
         private final long[] frameKey = {-1, -1, -1};
         private long decoding = -1;
         private int decodedRows;
-        private int frameW, frameH, viewW, viewH;
+        private int frameW, frameH, outW, outH, viewW, viewH;
         private long lastDrawNanos;
-        private long statStart, statDraws, statFrames, statGpuNanos; // TEMP
+        private long statStart, statDraws, statFrames; // TEMP
         private final FloatBuffer quadBuf = ByteBuffer.allocateDirect(64)
                 .order(ByteOrder.nativeOrder()).asFloatBuffer();
 
@@ -356,11 +364,16 @@ public abstract class N10ReLive extends LiveWallpaper {
         public void onSurfaceCreated(GL10 gl, EGLConfig config) {
             netProgram = link(R.raw.n10re_net_frag);
             netRes = GLES30.glGetUniformLocation(netProgram, "uRes");
-            netTime = GLES30.glGetUniformLocation(netProgram, "uTime");
-            netSampler = GLES30.glGetUniformLocation(netProgram, "uNet");
+            for (int l = 0; l < 7; l++) netLevel[l] = GLES30.glGetUniformLocation(netProgram, "uL" + l);
+            loadWeights();
+            bakeProgram = link(R.raw.n10re_bake_frag);
+            bakeNet = GLES30.glGetUniformLocation(bakeProgram, "uNet");
+            bakeLevel = GLES30.glGetUniformLocation(bakeProgram, "uLevel");
+            bakeT = GLES30.glGetUniformLocation(bakeProgram, "uT");
             cleanProgram = link(R.raw.n10re_clean_frag);
             cleanFrame = GLES30.glGetUniformLocation(cleanProgram, "uFrame");
             cleanStep = GLES30.glGetUniformLocation(cleanProgram, "uStep");
+            cleanOut = GLES30.glGetUniformLocation(cleanProgram, "uOut");
             showProgram = link(R.raw.n10re_show_frag);
             showA = GLES30.glGetUniformLocation(showProgram, "uA");
             showB = GLES30.glGetUniformLocation(showProgram, "uB");
@@ -379,6 +392,7 @@ public abstract class N10ReLive extends LiveWallpaper {
             System.arraycopy(ids, 1, frameBuf, 0, 3);
             frameW = frameH = 0;
             loadNet();
+            makeLevels();
             GLES30.glClearColor(0f, 0f, 0f, 1f);
         }
 
@@ -401,6 +415,66 @@ public abstract class N10ReLive extends LiveWallpaper {
             setFilter(GLES30.GL_NEAREST);
         }
 
+        private void loadWeights() {
+            byte[] bytes;
+            try (InputStream in = getResources().openRawResource(R.raw.n10re_weights);
+                 ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                byte[] buf = new byte[4096];
+                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                bytes = out.toByteArray();
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+            ByteBuffer data = ByteBuffer.allocateDirect(bytes.length).order(ByteOrder.nativeOrder());
+            data.asFloatBuffer().put(ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer());
+            int[] id = new int[1];
+            GLES30.glGenBuffers(1, id, 0);
+            GLES30.glBindBuffer(GLES30.GL_UNIFORM_BUFFER, id[0]);
+            GLES30.glBufferData(GLES30.GL_UNIFORM_BUFFER, bytes.length, data, GLES30.GL_STATIC_DRAW);
+            GLES30.glBindBufferBase(GLES30.GL_UNIFORM_BUFFER, 0, id[0]);
+            GLES30.glUniformBlockBinding(netProgram, GLES30.glGetUniformBlockIndex(netProgram, "Weights"), 0);
+        }
+
+        /** Half floats keep the grid values exact where the GPU can draw into them. */
+        private void makeLevels() {
+            String ext = GLES30.glGetString(GLES30.GL_EXTENSIONS);
+            boolean half = ext != null && (ext.contains("GL_EXT_color_buffer_half_float") || ext.contains("GL_EXT_color_buffer_float"));
+            GLES30.glGenTextures(7, levelTex, 0);
+            GLES30.glGenFramebuffers(7, levelBuf, 0);
+            for (int l = 0; l < 7; l++) {
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, levelTex[l]);
+                if (half) {
+                    GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA16F, levelSize[l][0], levelSize[l][1], 0,
+                            GLES30.GL_RGBA, GLES30.GL_HALF_FLOAT, null);
+                } else {
+                    GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, levelSize[l][0], levelSize[l][1], 0,
+                            GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null);
+                }
+                setFilter(GLES30.GL_LINEAR);
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, levelBuf[l]);
+                GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
+                        GLES30.GL_TEXTURE_2D, levelTex[l], 0);
+            }
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0);
+        }
+
+        /** Lays out the grid levels for frame number key. */
+        private void bake(long key) {
+            double t = (key % LOOP_FRAMES) * STEP;
+            t = (t > 15.0 ? 30.0 - t : t) / 15.0;                        // 15 s forward, 15 s back
+            GLES30.glUseProgram(bakeProgram);
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0);
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, netTex);
+            GLES30.glUniform1i(bakeNet, 0);
+            GLES30.glUniform1f(bakeT, (float) t);
+            for (int l = 0; l < 7; l++) {
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, levelBuf[l]);
+                GLES30.glViewport(0, 0, levelSize[l][0], levelSize[l][1]);
+                GLES30.glUniform1i(bakeLevel, l);
+                drawQuad(bakeProgram);
+            }
+        }
+
         private void setFilter(int filter) {
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, filter);
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, filter);
@@ -408,11 +482,11 @@ public abstract class N10ReLive extends LiveWallpaper {
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE);
         }
 
-        private void makeTarget(int tex, int buf, int filter) {
+        private void makeTarget(int tex, int buf, int w, int h) {
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex);
-            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, frameW, frameH, 0,
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, w, h, 0,
                     GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null);
-            setFilter(filter);
+            setFilter(GLES30.GL_LINEAR);
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, buf);
             GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
                     GLES30.GL_TEXTURE_2D, tex, 0);
@@ -428,9 +502,11 @@ public abstract class N10ReLive extends LiveWallpaper {
             if (w == frameW && h == frameH) return;
             frameW = w;
             frameH = h;
-            makeTarget(rawTex, rawBuf, GLES30.GL_NEAREST);
+            outW = Math.min(width, w * 2);
+            outH = Math.min(height, h * 2);
+            makeTarget(rawTex, rawBuf, w, h);
             for (int i = 0; i < 3; i++) {
-                makeTarget(frameTex[i], frameBuf[i], GLES30.GL_LINEAR);
+                makeTarget(frameTex[i], frameBuf[i], outW, outH);
                 frameKey[i] = -1;
             }
             decoding = -1;
@@ -451,6 +527,7 @@ public abstract class N10ReLive extends LiveWallpaper {
             if (decoding != key) {
                 decoding = key;
                 decodedRows = 0;
+                bake(key);
             }
             int n = Math.min(rows, frameH - decodedRows);
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, rawBuf);
@@ -458,11 +535,13 @@ public abstract class N10ReLive extends LiveWallpaper {
             GLES30.glEnable(GLES30.GL_SCISSOR_TEST);
             GLES30.glScissor(0, decodedRows, frameW, n);
             GLES30.glUseProgram(netProgram);
+            for (int l = 0; l < 7; l++) {
+                GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + l);
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, levelTex[l]);
+                GLES30.glUniform1i(netLevel[l], l);
+            }
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0);
-            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, netTex);
-            GLES30.glUniform1i(netSampler, 0);
             GLES30.glUniform2f(netRes, frameW, frameH);
-            GLES30.glUniform1f(netTime, (float) ((key % LOOP_FRAMES) * STEP));
             drawQuad(netProgram);
             GLES30.glDisable(GLES30.GL_SCISSOR_TEST);
             decodedRows += n;
@@ -475,10 +554,12 @@ public abstract class N10ReLive extends LiveWallpaper {
                 if (!kept && (slot < 0 || frameKey[i] < frameKey[slot])) slot = i;
             }
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, frameBuf[slot]);
+            GLES30.glViewport(0, 0, outW, outH);
             GLES30.glUseProgram(cleanProgram);
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, rawTex);
             GLES30.glUniform1i(cleanFrame, 0);
             GLES30.glUniform2f(cleanStep, 1f / frameW, 1f / frameH);
+            GLES30.glUniform2f(cleanOut, outW, outH);
             drawQuad(cleanProgram);
             frameKey[slot] = key;
             decoding = -1;
@@ -533,17 +614,15 @@ public abstract class N10ReLive extends LiveWallpaper {
             drawQuad(showProgram);
 
             // TEMP: how it runs on the phone
-            GLES30.glFinish();
-            statGpuNanos += System.nanoTime() - start;
             statDraws++;
             if (start - statStart > 2_000_000_000L) {
                 float secs = (start - statStart) / 1e9f;
                 if (statStart != 0) {
-                    Log.d("N10Re", String.format("%.0f draws/s, %.0f net frames/s, %.1f ms per draw, %dx%d",
-                            statDraws / secs, statFrames / secs, statGpuNanos / 1e6f / statDraws, frameW, frameH));
+                    Log.d("N10Re", String.format("%.0f draws/s, %.0f net frames/s, %dx%d",
+                            statDraws / secs, statFrames / secs, frameW, frameH));
                 }
                 statStart = start;
-                statDraws = statFrames = statGpuNanos = 0;
+                statDraws = statFrames = 0;
             }
         }
 
