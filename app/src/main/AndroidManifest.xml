@@ -287,6 +287,71 @@
                 android:resource="@xml/n9_live_silver" />
         </service>
         <service
+            android:name=".N9ReLive$Black"
+            android:exported="true"
+            android:label="Note 9 Reimagined Black"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n9_re_live_black">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n9_re_live_black" />
+        </service>
+        <service
+            android:name=".N9ReLive$Blue"
+            android:exported="true"
+            android:label="Note 9 Reimagined Blue"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n9_re_live_blue">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n9_re_live_blue" />
+        </service>
+        <service
+            android:name=".N9ReLive$Brown"
+            android:exported="true"
+            android:label="Note 9 Reimagined Brown"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n9_re_live_brown">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n9_re_live_brown" />
+        </service>
+        <service
+            android:name=".N9ReLive$Purple"
+            android:exported="true"
+            android:label="Note 9 Reimagined Purple"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n9_re_live_purple">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n9_re_live_purple" />
+        </service>
+        <service
+            android:name=".N9ReLive$Silver"
+            android:exported="true"
+            android:label="Note 9 Reimagined Silver"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n9_re_live_silver">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n9_re_live_silver" />
+        </service>
+        <service
             android:name=".N10Live$Silver"
             android:exported="true"
             android:label="Note 10+ Silver"

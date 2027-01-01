@@ -31,18 +31,20 @@ final class Catalog {
     }
 
     static final Phone[] PHONES = {
+        new Phone("aod", "Also on the always-on display",
+            new Section("Note 9 Reimagined", "n9_re_live_", "black", "blue", "brown", "purple", "silver"),
+            new Section("Galaxy S8", "s8_live_", "black", "blue", "gold", "orchid", "pink", "silver"),
+            new Section("Galaxy Note 8", "n8_live_", "black", "blue", "gold", "orchid"),
+            new Section("Galaxy S9", "s9_live_", "violet", "blue", "gold", "grey", "purple")),
         new Phone("s8", "Galaxy S8",
-            new Section("Animated", "s8_live_", "black", "blue", "gold", "orchid", "pink", "silver"),
             new Section("Lock screen", "s8_lock_", "black", "blue", "gold", "orchid", "pink", "silver"),
             new Section("Home screen", "s8_home_", "black", "blue", "gold", "orchid", "pink", "silver"),
             new Section("Dunes", "s8_dune_", "blue", "violet", "grey", "sky", "gold", "red")),
         new Phone("n8", "Galaxy Note 8",
-            new Section("Animated", "n8_live_", "black", "blue", "gold", "orchid"),
             new Section("Lock screen", "n8_lock_", "black", "blue", "gold", "orchid"),
             new Section("Home screen", "n8_home_", "black", "blue", "gold", "orchid"),
             new Section("Extra", "n8_extra_", "sunset", "mountains", "clouds", "sea", "dunes")),
         new Phone("s9", "Galaxy S9",
-            new Section("Animated", "s9_live_", "violet", "blue", "gold", "grey", "purple"),
             new Section("Lock screen", "s9_lock_", "violet", "blue", "gold", "grey", "purple"),
             new Section("Home screen", "s9_home_", "violet", "blue", "gold", "grey", "purple"),
             new Section("Extra", "s9_extra_", "dandelion", "black", "blue", "lilac", "grey")),
@@ -70,9 +72,11 @@ final class Catalog {
     static ComponentName live(Context context, String name) {
         int at = name.indexOf("_live_");
         if (at < 0) return null;
+        String prefix = name.substring(0, at);
+        String cls = "n9_re".equals(prefix) ? "N9Re" : prefix.toUpperCase(Locale.ROOT);
         String color = name.substring(at + 6);
         return new ComponentName(context, "org.wiertelusjey.wallpapers."
-                + name.substring(0, at).toUpperCase(Locale.ROOT) + "Live$"
+                + cls + "Live$"
                 + color.substring(0, 1).toUpperCase(Locale.ROOT) + color.substring(1));
     }
 
