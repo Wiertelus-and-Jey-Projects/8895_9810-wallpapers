@@ -39,7 +39,7 @@ float map(vec3 p){
     q.y += 0.11*sin(2.5*q.x-0.21*gT+1.0);
     vec3 s = q/vec3(0.80,0.80,0.72);
     vec3 s2 = s*s; 
-    float n = pow(dot(s2*s2,vec3(1.0)),0.25);          // p = 4: flat sides, round corners
+    float n = sqrt(sqrt(dot(s2*s2,vec3(1.0))));          // p = 4: flat sides, round corners
     float l = length(s);
     float d = mix(n,l,0.30)*0.80 - 0.775;
     d += 0.035*sin(3.1*q.x+1.7*q.z+0.3*gT);
@@ -78,7 +78,7 @@ vec3 silk(float x){
     c += vec3(0.75,0.06,0.05)*pk(x-1.30,0.07);
     return c;
 }
-float along(vec3 r, vec3 m, float w){ float d=acos(clamp(dot(r,normalize(m)),-1.0,1.0))/w; return exp(-d*d); }
+float along(vec3 r, vec3 m, float w){ float d2=(2.0-2.0*dot(r,normalize(m)))/(w*w); return exp(-d2); }  // chord instead of angle, cheaper
 vec3 studio(vec3 r){
     vec3 c = vec3(0.0);
     vec3 q = r + 0.10*sin(2.3*r.yzx+vec3(0.3,1.7,2.9));
@@ -127,9 +127,10 @@ vec3 shade(vec2 uv){
     vec3 ro=vec3(uv,1.6), rd=vec3(0,0,-1);
     vec3 bg=backdrop(uv)*uLight;
     if(length(uv)>1.25) return bg;
-    float z=0.0,d=1.0;
+    // Nothing of the glass is further than 1.35 from the middle: start marching there.
+    float z=max(0.0,1.6-sqrt(max(1.35*1.35-dot(uv,uv),0.0))),d=1.0;
     float pz=0.0;
-    for(int i=0;i<110;i++){ d=map(ro+rd*z); if(d<0.0004||z>3.2) break; pz=z; z+=d; }
+    for(int i=0;i<90;i++){ d=map(ro+rd*z); if(d<0.0004||z>3.2) break; pz=z; z+=d; }
     if(d<0.0){ float a=pz,b=z; for(int i=0;i<10;i++){ z=0.5*(a+b); if(map(ro+rd*z)<0.0) b=z; else a=z; } d=0.0; }
     if(z>3.2||d>0.004) return bg;
     vec3 p=ro+rd*z, n=nor(p);
@@ -141,7 +142,7 @@ vec3 shade(vec2 uv){
     vec3 acc=vec3(0), exitDir=rd;
     for(int b=0;b<2;b++){
         float s=0.02;
-        for(int i=0;i<36;i++){ float di=-map(q+dir*s); if(di<0.0008) break; s+=max(di,0.003); if(s>3.0) break; }
+        for(int i=0;i<24;i++){ float di=-map(q+dir*s); if(di<0.0015) break; s+=max(di,0.006); if(s>3.0) break; }
         q+=dir*s; vec3 ni=-nor(q);
         vec3 o=refract(dir,ni,1.33);
         float c0=clamp(-dot(dir,ni),0.0,1.0);
