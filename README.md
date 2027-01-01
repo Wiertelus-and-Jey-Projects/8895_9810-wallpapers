@@ -1,21 +1,30 @@
 # S8 S9 Note Wallpapers
 
-The original wallpapers of the Galaxy S8, S9, S10+, Note 8, Note 9 and Note 10+ in one Android app.
+The original wallpapers of the Galaxy S8, S9, S10+, Note 8, Note 9, Note 10+, S20 and S21 Ultra in one Android app, and our own Reimagined ones.
 
 - 27 animated ones with Samsung's own animation: S8 (6), Note 8 (4), S9 (5), Note 9 (5), S10+ (7, including Mix). They change between lock and home screen when unlocking and follow the movement of the device
-- 2 video ones from the Note 10+. They run on the lock screen and come to rest after unlocking
-- 90 pictures: lock screens, home screens and the extra ones, 2560x2560 or larger
+- Reimagined, our own designs:
+  - Note 9 Reimagined (5 colours): thin contour lines on pure black made from Samsung's Note 9 lock picture, zooms in on unlock like the S9; regenerate data and thumbs with `python3 tools/n9_reimagined.py`
+  - Note 10 Reimagined (Silver, Black): real 3D glass, drawn live, reacts to tilting and swiping
+  - S20 Reimagined: the petal field of the S20 in 3D, drawn live (White, Black). The petals lean when the phone tilts, brush over under a finger, a gust goes over them on unlock, and a shake brings new colours. Plus 12 glass bubble loops in six styles, ray traced on a PC
+- 119 pictures: lock screens, home screens, DeX and the extra ones, 2560x2560 or larger
 - Dark edition for all live wallpapers and stills (Automatic with dark theme, Always, or Off), and a black edition of the S8 to Note 9 animations: only shapes and particles on black
-- Phones and tablets, upright and sideways (S10+ and Note 10+ turn 90° on wide screens)
+- Always-on display mode for Note 9 Reimagined, S8, Note 8 and S9 live wallpapers: slowly moving shapes and particles on pure black when the phone supports showing the lock screen wallpaper on AOD
+- Phones and tablets, upright and sideways
 - Set as home screen, lock screen or both. On a phone, drag the picture to choose the visible part
-- No internet, no ads, no other libraries. The only permission is setting the wallpaper
+- No ads, no other libraries. The only permission is setting the wallpaper
 - Android 8.0 and newer
 
 <img src="docs/phone.png" height="420"> <img src="docs/tablet.png" height="420">
 
 ## Install
 
-Take the APK from [Releases](../../releases), about 220 MB.
+Take the APK from [Releases](../../releases):
+
+- `wallpapers-<version>_lite.apk`, about 55 MB, has the animated wallpapers inside and loads the pictures and bubble videos of a phone when you open it (from the `packs` release here)
+- `wallpapers-<version>_full.apk` has everything inside and needs no download
+
+Version 3.0 is signed with a new key. If you have an older version, uninstall it first.
 
 ## Build
 
@@ -25,15 +34,15 @@ Needs JDK 17 or newer and the Android SDK (platform 36). Set `ANDROID_HOME`, the
 ./gradlew assembleFullRelease
 ```
 
-The APK is in `app/build/outputs/apk/full/release/`. The signing key `app/shared.keystore` is in the repo on purpose, so everybody's builds can update each other. If this repo or the app ever becomes public, make a new private key first.
+The APK is in `app/build/outputs/apk/full/release/`. Releases are built by the Release workflow (Actions tab, with a tag like `v3.0`) and signed with the private key in the repository secrets. A build without that key is signed with `app/shared.keystore` from the repo instead; it works, but does not install over an official release.
 
-### Small version with downloads (not in use yet)
+### Lite version with downloads
 
-`small` is the same app with 1.4 MB. It loads the pictures of a phone when somebody wants them, and checks them with the hashes in `packs.json`. It needs a public place for the packs:
+`lite` is the same app without the pictures and bubble videos; the files of the animated wallpapers are in both (`app/src/main/assets/anim/`), so those work without a download. It loads the pictures of a phone when somebody wants them, and checks them with the hashes in `packs.json`. The packs are the files of the GitHub release `packs`; their names hold their hash, so new packs never break older apps.
 
 1. `python3 tools/packs.py` after every change in `packs/`. It writes the zips to `build/packs/`
-2. Put these zips on a server
-3. `./gradlew assembleSmallRelease -PpacksUrl=https://server/folder/`
+2. `gh release upload packs build/packs/*.zip --clobber`
+3. `./gradlew assembleLiteRelease` (another place: `-PpacksUrl=https://server/folder/`)
 
 ## Where the pictures come from
 
@@ -68,7 +77,9 @@ The Note 8 code is not in the APK but in `oat/arm64/SystemUI.vdex`. `vdexExtract
 
 The S10+ animated ones (`S10Live.java`) reproduce Samsung's `TiltColorController` effect: enter animation (hue, saturation, scale, alpha) on wake to the lock screen and gyroscope-driven hue shift and pan. Mix cycles through `s10_extra_1..10` on each wake.
 
-The Note 10+ ones are videos, 15 seconds forward and the same backward. `N10Live.java` plays them through a `SurfaceTexture` so they can turn 90° on wide screens and apply the dark edition shader. The silver one was made smaller with `tools/video.py`; the black one is the original file, because it did not get smaller.
+Note 10 Reimagined (`N10ReLive.java`, `n10re_scene_frag.glsl`) is new: raymarched 3D glass, drawn live. The original Note 10+ videos are no longer in the app.
+
+S20 Reimagined is new too, made from the WebGL demos in `tools/s20/`. The petals (`PetalField.kt`, `PetalRenderer.kt`, `s20_petal_*.glsl`) are `petals.html` ported 1:1 and drawn live; the same seed gives the same petals as the script. The bubbles are ray traced, too slow for a phone, so `tools/s20/render.sh` renders a 20 second loop on the PC's GPU. Each frame holds the front glass, its alpha and the blurred back bubbles; `BubbleScene.java` puts them together so the layers can move apart when the phone tilts.
 
 ## Adding a picture
 

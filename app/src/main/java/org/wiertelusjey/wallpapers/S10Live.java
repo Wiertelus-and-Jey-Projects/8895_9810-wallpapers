@@ -56,6 +56,11 @@ public abstract class S10Live extends LiveWallpaper {
     }
 
     @Override
+    boolean needsPack() {
+        return true; // animates the lock pictures
+    }
+
+    @Override
     Scene createScene(SurfaceHolder holder) {
         return new TiltScene(holder);
     }

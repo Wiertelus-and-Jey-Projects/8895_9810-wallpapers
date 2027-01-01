@@ -34,6 +34,11 @@ public abstract class S8Live extends LiveWallpaper {
     }
 
     @Override
+    boolean supportsAod() {
+        return true;
+    }
+
+    @Override
     Scene createScene(SurfaceHolder holder) {
         return new Galaxy(holder);
     }
@@ -132,6 +137,22 @@ public abstract class S8Live extends LiveWallpaper {
 
         @Override
         public void darkChanged() {
+            surface.requestRender();
+        }
+
+        @Override
+        public void aod(boolean active) {
+            renderer.setAodShift(0);
+            if (!active) return; // stays the lock look, what comes next starts from there
+            visible(true);
+            black();
+            lock();
+            sense(false);
+        }
+
+        @Override
+        public void aodTick(int step) {
+            renderer.setAodShift(step);
             surface.requestRender();
         }
 

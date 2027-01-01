@@ -44,6 +44,8 @@ public class GalaxyRenderer extends GalaxyGyroRenderer implements GalaxyRenderer
     public float trangleScale;
     public float trangleTranslationX;
     public float trangleTranslationY;
+    private float aodShiftX;
+    private float aodShiftY;
     private final float[] viewMatrix;
     private final float[] viewProjectionMatrix;
     public float width;
@@ -165,7 +167,7 @@ public class GalaxyRenderer extends GalaxyGyroRenderer implements GalaxyRenderer
         if (!this.particleSystem.isRight) {
             leftRight = -(1.2f + this.particleTranslationX);
         }
-        Matrix.translateM(this.viewMatrix, 0, this.checkScale * leftRight * landScale, (0.5f + this.particleTranslationY) * this.checkScale, (-5.0f) + this.particleTranslationZ);
+        Matrix.translateM(this.viewMatrix, 0, this.checkScale * leftRight * landScale + this.aodShiftX, (0.5f + this.particleTranslationY) * this.checkScale + this.aodShiftY, (-5.0f) + this.particleTranslationZ);
         Matrix.scaleM(this.viewMatrix, 0, this.checkScale * landScale, this.checkScale * landScale, 2.0f * this.checkScale);
         this.particleSystem.draw(this.viewProjectionMatrix, this.viewMatrix, this.projectionMatrix);
     }
@@ -188,7 +190,7 @@ public class GalaxyRenderer extends GalaxyGyroRenderer implements GalaxyRenderer
         float landScale = Math.max(1.0f, 1.0f + (0.6f * ((this.mRatio / 0.48648f) - 1.0f)));
         float scale = this.scaleTriangle * this.checkScale * this.trangleScale * this.mobileKeyboardScale * landScale;
         this.tangramSystem.wide = Math.max(0.0f, Math.min(1.0f, (this.mRatio / 0.48648f - 1.0f) / 0.8f));
-        this.tangramSystem.draw(this.viewProjectionMatrix, this.viewMatrix, this.projectionMatrix, scale, this.trangleTranslationX, this.trangleTranslationY);
+        this.tangramSystem.draw(this.viewProjectionMatrix, this.viewMatrix, this.projectionMatrix, scale, this.trangleTranslationX + this.aodShiftX, this.trangleTranslationY + this.aodShiftY);
     }
 
     @Override
@@ -328,6 +330,13 @@ public class GalaxyRenderer extends GalaxyGyroRenderer implements GalaxyRenderer
             this.mEasingHelper.setCurrentValue(this.particleSystem.currentGyroValue);
             this.mEasingHelper.pause();
         }
+    }
+
+    /** Added: the always-on display moves a little, which protects the screen. */
+    public void setAodShift(int step) {
+        if (step > 0) this.particleSystem.currentOffRotateValue += 0.08f;
+        this.aodShiftX = (float) Math.sin(step * 0.01) * 0.015f;
+        this.aodShiftY = (float) Math.sin(step * 0.008) * 0.015f;
     }
 
     public void requestDrawFrame() {

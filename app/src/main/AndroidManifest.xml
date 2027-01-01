@@ -287,17 +287,277 @@
                 android:resource="@xml/n9_live_silver" />
         </service>
         <service
-            android:name=".N10Live$Silver"
+            android:name=".N10ReLive$Silver"
             android:exported="true"
-            android:label="Note 10+ Silver"
+            android:label="Note 10 Reimagined Silver"
             android:permission="android.permission.BIND_WALLPAPER"
-            android:process=":n10_live_silver">
+            android:process=":n10_re_live_silver">
             <intent-filter>
                 <action android:name="android.service.wallpaper.WallpaperService" />
             </intent-filter>
             <meta-data
                 android:name="android.service.wallpaper"
-                android:resource="@xml/n10_live_silver" />
+                android:resource="@xml/n10_re_live_silver" />
+        </service>
+        <service
+            android:name=".N10ReLive$Black"
+            android:exported="true"
+            android:label="Note 10 Reimagined Black"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n10_re_live_black">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n10_re_live_black" />
+        </service>
+        <service
+            android:name=".S20ReLive$White"
+            android:exported="true"
+            android:label="S20 Reimagined White"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s20_re_live_white">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s20_re_live_white" />
+        </service>
+        <service
+            android:name=".S20ReLive$Black"
+            android:exported="true"
+            android:label="S20 Reimagined Black"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s20_re_live_black">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s20_re_live_black" />
+        </service>
+        <service
+            android:name=".S20ReLive$Bubbles"
+            android:exported="true"
+            android:label="S20 Reimagined Bubbles"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s20_re_live_bubbles">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s20_re_live_bubbles" />
+        </service>
+        <service
+            android:name=".S20ReLive$Ice"
+            android:exported="true"
+            android:label="S20 Reimagined Ice"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s20_re_live_ice">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s20_re_live_ice" />
+        </service>
+        <service
+            android:name=".S20ReLive$Prism"
+            android:exported="true"
+            android:label="S20 Reimagined Prism"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s20_re_live_prism">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s20_re_live_prism" />
+        </service>
+        <service
+            android:name=".S20ReLive$Neon"
+            android:exported="true"
+            android:label="S20 Reimagined Neon"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s20_re_live_neon">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s20_re_live_neon" />
+        </service>
+        <service
+            android:name=".S20ReLive$Amber"
+            android:exported="true"
+            android:label="S20 Reimagined Amber"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s20_re_live_amber">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s20_re_live_amber" />
+        </service>
+        <service
+            android:name=".S20ReLive$Deepsea"
+            android:exported="true"
+            android:label="S20 Reimagined Deep sea"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s20_re_live_deepsea">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s20_re_live_deepsea" />
+        </service>
+        <service
+            android:name=".S20ReLive$Bubbles_2"
+            android:exported="true"
+            android:label="S20 Reimagined Bubbles 2"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s20_re_live_bubbles_2">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s20_re_live_bubbles_2" />
+        </service>
+        <service
+            android:name=".S20ReLive$Ice_2"
+            android:exported="true"
+            android:label="S20 Reimagined Ice 2"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s20_re_live_ice_2">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s20_re_live_ice_2" />
+        </service>
+        <service
+            android:name=".S20ReLive$Prism_2"
+            android:exported="true"
+            android:label="S20 Reimagined Prism 2"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s20_re_live_prism_2">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s20_re_live_prism_2" />
+        </service>
+        <service
+            android:name=".S20ReLive$Neon_2"
+            android:exported="true"
+            android:label="S20 Reimagined Neon 2"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s20_re_live_neon_2">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s20_re_live_neon_2" />
+        </service>
+        <service
+            android:name=".S20ReLive$Amber_2"
+            android:exported="true"
+            android:label="S20 Reimagined Amber 2"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s20_re_live_amber_2">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s20_re_live_amber_2" />
+        </service>
+        <service
+            android:name=".S20ReLive$Deepsea_2"
+            android:exported="true"
+            android:label="S20 Reimagined Deep sea 2"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s20_re_live_deepsea_2">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s20_re_live_deepsea_2" />
+        </service>
+        <service
+            android:name=".N9ReLive$Black"
+            android:exported="true"
+            android:label="Note 9 Reimagined Black"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n9_re_live_black">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n9_re_live_black" />
+        </service>
+        <service
+            android:name=".N9ReLive$Blue"
+            android:exported="true"
+            android:label="Note 9 Reimagined Blue"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n9_re_live_blue">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n9_re_live_blue" />
+        </service>
+        <service
+            android:name=".N9ReLive$Brown"
+            android:exported="true"
+            android:label="Note 9 Reimagined Brown"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n9_re_live_brown">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n9_re_live_brown" />
+        </service>
+        <service
+            android:name=".N9ReLive$Purple"
+            android:exported="true"
+            android:label="Note 9 Reimagined Purple"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n9_re_live_purple">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n9_re_live_purple" />
+        </service>
+        <service
+            android:name=".N9ReLive$Silver"
+            android:exported="true"
+            android:label="Note 9 Reimagined Silver"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":n9_re_live_silver">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/n9_re_live_silver" />
         </service>
         <service
             android:name=".S10Live$Coral"
@@ -389,19 +649,6 @@
             <meta-data
                 android:name="android.service.wallpaper"
                 android:resource="@xml/s10_live_mix" />
-        </service>
-        <service
-            android:name=".N10Live$Black"
-            android:exported="true"
-            android:label="Note 10+ Black"
-            android:permission="android.permission.BIND_WALLPAPER"
-            android:process=":n10_live_black">
-            <intent-filter>
-                <action android:name="android.service.wallpaper.WallpaperService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.service.wallpaper"
-                android:resource="@xml/n10_live_black" />
         </service>
     </application>
 </manifest>

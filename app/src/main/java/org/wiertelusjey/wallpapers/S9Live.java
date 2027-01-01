@@ -61,6 +61,11 @@ public abstract class S9Live extends LiveWallpaper {
     }
 
     @Override
+    boolean supportsAod() {
+        return true;
+    }
+
+    @Override
     Scene createScene(SurfaceHolder holder) {
         return new Fractal(holder);
     }
@@ -98,6 +103,24 @@ public abstract class S9Live extends LiveWallpaper {
         @Override
         public void darkChanged() {
             surface.requestRender();
+        }
+
+        @Override
+        public void aod(boolean active) {
+            container.setAod(active);
+            if (!active) return; // what comes next starts from this look
+            visible(true);
+            black();
+            container.resetProperties();
+            mode = 1;
+            // The real always-on look of the S9, but at once: a phone that is
+            // almost asleep plays the four seconds of fading in much too slowly.
+            container.changeMode(1, false);
+        }
+
+        @Override
+        public void aodTick(int step) {
+            container.setAodStep(step);
         }
 
         @Override

@@ -66,6 +66,7 @@ public class ElementData {
     public float overBrightnessDot;
     public float overBrightnessLine;
     public float rotateX;
+    public volatile int aodStep; // Added: seconds on the always-on display
     public float rotateY;
     public float scale;
     public static final float[] SCALE = {0.7f, 1.0f, 1.1f, 1.5f};
@@ -351,9 +352,11 @@ public class ElementData {
         }
         synchronized (this.mDrawLock) {
             this.mWorld.setIdentity();
+            float step = this.aodStep;
+            this.mWorld.translate((float) Math.sin(step * 0.01) * 8.0f, (float) Math.sin(step * 0.008) * 8.0f, 0.0f);
             this.mWorld.scale(this.scale, this.scale, this.scale);
-            this.mWorld.rotate(this.rotateX, 1.0f, DEFAULT_ROTATION_X, DEFAULT_ROTATION_X);
-            this.mWorld.rotate(this.rotateY, DEFAULT_ROTATION_X, 1.0f, DEFAULT_ROTATION_X);
+            this.mWorld.rotate(this.rotateX + (float) Math.sin(step * 0.015) * 4.0f, 1.0f, DEFAULT_ROTATION_X, DEFAULT_ROTATION_X);
+            this.mWorld.rotate(this.rotateY + (float) Math.sin(step * 0.01) * 5.0f, DEFAULT_ROTATION_X, 1.0f, DEFAULT_ROTATION_X);
             drawShape(this.mAodBackgroundDot, this.alphaAodFgObjects, this.overBrightnessDot);
             drawShape(this.mAodForegroundDot, this.alphaAodFgObjects, this.overBrightnessDot);
             drawShape(this.mAodLine, this.alphaAodBgObjects, this.overBrightnessLine);

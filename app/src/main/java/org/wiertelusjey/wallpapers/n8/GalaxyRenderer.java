@@ -45,6 +45,8 @@ public class GalaxyRenderer extends GalaxyGyroRenderer implements GalaxyRenderer
     public float trangleScale;
     public float trangleTranslationX;
     public float trangleTranslationY;
+    private float aodShiftX;
+    private float aodShiftY;
     private final float[] viewMatrix;
     private final float[] viewProjectionMatrix;
     public float width;
@@ -94,6 +96,7 @@ public class GalaxyRenderer extends GalaxyGyroRenderer implements GalaxyRenderer
 
     private void drawParticles() {
         Matrix.setIdentityM(this.viewMatrix, 0);
+        Matrix.translateM(this.viewMatrix, 0, this.aodShiftX, this.aodShiftY, 0.0f);
         this.particleSystem.draw(this.viewProjectionMatrix, this.viewMatrix, this.projectionMatrix);
     }
 
@@ -110,7 +113,10 @@ public class GalaxyRenderer extends GalaxyGyroRenderer implements GalaxyRenderer
     }
 
     private void drawTriangle() {
+        int x = (int) (this.aodShiftX * 500.0f), y = (int) (this.aodShiftY * 500.0f);
+        GLES20.glViewport(x, y, (int) this.width, (int) this.height);
         this.tangramSystem.draw(this.projectionMatrix);
+        GLES20.glViewport(0, 0, (int) this.width, (int) this.height);
     }
 
 
@@ -131,6 +137,13 @@ public class GalaxyRenderer extends GalaxyGyroRenderer implements GalaxyRenderer
     public void onAODBgOff() {
         this.smokeSystem.hideSmoke();
         this.mAODBgOff = true;
+    }
+
+    /** Added: the always-on display moves a little, which protects the screen. */
+    public void setAodShift(int step) {
+        if (step > 0) this.particleSystem.currentOffRotateValue += 0.005f;
+        this.aodShiftX = (float) Math.sin(step * 0.01) * 0.015f;
+        this.aodShiftY = (float) Math.sin(step * 0.008) * 0.015f;
     }
 
     @Override
