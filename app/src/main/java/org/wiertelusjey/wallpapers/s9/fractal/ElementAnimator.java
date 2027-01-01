@@ -414,11 +414,12 @@ public class ElementAnimator {
             elementData.scale = 1.0f;
             elementData.overBrightnessDot = ElementData.OVER_BRIGHTNESS_DOT[1];
             elementData.overBrightnessLine = ElementData.OVER_BRIGHTNESS_LINE[1];
-            elementData.alphaGroup1 = 1.0f;
-            elementData.alphaGroup2 = 1.0f;
-            elementData.alphaGroup3 = 1.0f;
-            elementData.alphaGroup4 = 1.0f;
-            elementData.alphaGroup5 = 1.0f;
+            // Changed: the fields alone do not reach the shapes
+            elementData.setAlphaGroup1(1.0f);
+            elementData.setAlphaGroup2(1.0f);
+            elementData.setAlphaGroup3(1.0f);
+            elementData.setAlphaGroup4(1.0f);
+            elementData.setAlphaGroup5(1.0f);
         } else if (i == 2) {
             ElementData elementData2 = this.mElementData;
             elementData2.scale = ElementData.SCALE[2];
