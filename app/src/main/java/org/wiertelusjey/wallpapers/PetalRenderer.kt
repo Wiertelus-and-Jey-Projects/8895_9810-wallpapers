@@ -27,7 +27,7 @@ import kotlin.math.sqrt
  * then the far and middle layers small and blurred, then the front petals at full size.
  * The petals come from PetalField.build(), made once per seed on a background thread.
  */
-internal class PetalRenderer(context: Context, private val palette: Int, private val seed: Int) : GLSurfaceView.Renderer {
+internal class PetalRenderer(context: Context, palette: Int, private val seed: Int) : GLSurfaceView.Renderer {
     private val app = context.applicationContext
     @Volatile private var field: Array<FloatArray>? = null
 
@@ -46,7 +46,19 @@ internal class PetalRenderer(context: Context, private val palette: Int, private
     @Volatile private var touchY = 0f
     @Volatile private var touchOn = false
     private var vel = 0f
-    private val mix = 1f   // the colour change of the demo is not used
+    @Volatile private var gyroX = 0f
+    @Volatile private var gyroY = 0f
+    private val tilt = FloatArray(2); private val tiltVel = FloatArray(2)
+    @Volatile private var brushStart = -1L
+    // colour change as go() in the script: from palette palA to palB, spreading out from the wave point
+    private var palA = palette; private var palB = palette; private var mix = 1f
+    private val wave = FloatArray(2)
+    /** The palette shown or coming; changed by next() on the main thread. */
+    @Volatile var target = palette
+        private set
+    @Volatile private var changeAt = -1L
+    @Volatile private var waveX = 0f
+    @Volatile private var waveY = 0f
 
     private class Mesh(val vb: Int, val ib: Int, val n: Int)
     private class Group(val ib: Int, val va: IntArray, val n: Int)
@@ -55,6 +67,26 @@ internal class PetalRenderer(context: Context, private val palette: Int, private
     /** Finger in screen pixels; down = still touching. */
     fun touch(x: Float, y: Float, down: Boolean) {
         touchX = x; touchY = y; touchOn = down
+    }
+
+    /** The latest gyroscope reading in rad/s, around the screen's x and y axes. */
+    fun gyro(x: Float, y: Float) {
+        gyroX = x; gyroY = y
+    }
+
+    /** Next colours, spreading out from (x, y) in screen pixels. False while a change is still running. */
+    fun next(x: Float, y: Float): Boolean {
+        val now = SystemClock.uptimeMillis()
+        if (changeAt >= 0 && now - changeAt < CHANGE_MS) return false
+        waveX = x; waveY = y
+        target = (target + 1) % PAL.size
+        changeAt = now
+        return true
+    }
+
+    /** A faint stroke up through the petals, as after unlocking. */
+    fun brush() {
+        brushStart = SystemClock.uptimeMillis()
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -91,6 +123,29 @@ internal class PetalRenderer(context: Context, private val palette: Int, private
         time = (time + dt) % (40 * PI)
         vel += (((if (touchOn) 1f else 0f) - touch[2]) * 70 - vel * 7) * dt; touch[2] += vel * dt   // spring: petals wobble back
         touch[0] = touchX / width - .5f; touch[1] = (.5f - touchY / height) * height / width
+        val b = brushStart
+        if (b >= 0 && !touchOn) {
+            val u = (now - b) / BRUSH_MS
+            if (u >= 1f) brushStart = -1L
+            else if (u > 0f) {
+                // an invisible finger from the bottom left up through the field, lighter than a real one
+                touch[0] = -.28f + u * .5f; touch[1] = -1.05f + u * 1.05f
+                touch[2] = maxOf(touch[2], sin(u * PI.toFloat()).pow(.5f) * BRUSH)
+            }
+        }
+        // tilt: a spring driven by the gyroscope, the readings get old between events
+        val fade = kotlin.math.exp(-dt * 8f)
+        gyroX *= fade; gyroY *= fade
+        val gx = gyroY; val gy = -gyroX   // turning around y leans them sideways, around x up or down
+        for ((i, g) in floatArrayOf(gx, gy).withIndex()) {
+            tiltVel[i] += (TILT * g - 30f * tilt[i] - 7f * tiltVel[i]) * dt
+            tilt[i] = (tilt[i] + tiltVel[i] * dt).coerceIn(-MAX_TILT, MAX_TILT)
+        }
+        if (target != palB && mix >= 1f) {
+            palA = palB; palB = target; mix = 0f
+            wave[0] = waveX / width - .5f; wave[1] = (.5f - waveY / height) * height / width
+        }
+        if (mix < 1f) mix = min(mix + dt / (CHANGE_MS / 1000f), 1f)
         val f = field
         if (groups == null && f != null) groups = upload(f)
         draw(time.toFloat())
@@ -98,7 +153,7 @@ internal class PetalRenderer(context: Context, private val palette: Int, private
 
     private fun draw(t: Float) {
         val m = min(max0(mix * 1.3f - .15f), 1f)
-        val a = PAL_BG[palette]; val b = PAL_BG[palette]
+        val a = PAL_BG[palA]; val b = PAL_BG[palB]
         val bg = FloatArray(3) { i -> ((1 - m) * a[i].pow(2.2f) + m * b[i].pow(2.2f)).pow(1 / 2.2f) }
         val gs = groups
         if (gs == null) {   // still building
@@ -141,9 +196,10 @@ internal class PetalRenderer(context: Context, private val palette: Int, private
         val a = height.toFloat() / width
         glUniformMatrix4fv(u(p, "uVP"), 1, false, floatArrayOf(2f, 0f, 0f, 0f, 0f, 2 / a, 0f, 0f, 0f, 0f, -.38f, 0f, 0f, 0f, -.2f, 1f), 0)
         glUniformMatrix4fv(u(p, "uShadowVP"), 1, false, S, 0); glUniform1f(u(p, "uTime"), t); glUniform1f(u(p, "uMix"), mix); glUniform1f(u(p, "uN"), 0f)
-        glUniform3fv(u(p, "uColA"), 11, PAL[palette], 0); glUniform3fv(u(p, "uColB"), 11, PAL[palette], 0)
-        glUniform4f(u(p, "uTouch"), touch[0], touch[1], touch[2], 0f); glUniform3f(u(p, "uWave"), 0f, 0f, 0f)
-        glUniform3fv(u(p, "uL"), 1, LD, 0); glUniform3fv(u(p, "uBgA"), 1, PAL_BG[palette], 0); glUniform3fv(u(p, "uBgB"), 1, PAL_BG[palette], 0)
+        glUniform3fv(u(p, "uColA"), 11, PAL[palA], 0); glUniform3fv(u(p, "uColB"), 11, PAL[palB], 0)
+        glUniform4f(u(p, "uTouch"), touch[0], touch[1], touch[2], 0f); glUniform3f(u(p, "uWave"), wave[0], wave[1], 0f)
+        glUniform2f(u(p, "uTilt"), tilt[0], tilt[1])
+        glUniform3fv(u(p, "uL"), 1, LD, 0); glUniform3fv(u(p, "uBgA"), 1, PAL_BG[palA], 0); glUniform3fv(u(p, "uBgB"), 1, PAL_BG[palB], 0)
         glUniform1i(u(p, "uShadow"), 0)
     }
 
@@ -225,6 +281,13 @@ internal class PetalRenderer(context: Context, private val palette: Int, private
 
     companion object {
         private const val SM = 1024
+        private const val BRUSH_MS = 1400f
+        /** How long a colour change takes, as in the script. */
+        private const val CHANGE_MS = 1600L
+        /** Strength of the unlock stroke; a finger is 1. */
+        private const val BRUSH = .45f
+        private const val TILT = 6f
+        private const val MAX_TILT = .45f
         /** Bump when build() changes, so old caches are not used. */
         private const val CACHE_VERSION = 1
 

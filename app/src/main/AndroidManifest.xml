@@ -339,6 +339,19 @@
                 android:resource="@xml/s20_re_live_black" />
         </service>
         <service
+            android:name=".S20ReLive$Bubbles"
+            android:exported="true"
+            android:label="S20 Reimagined Bubbles"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":s20_re_live_bubbles">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/s20_re_live_bubbles" />
+        </service>
+        <service
             android:name=".N9ReLive$Black"
             android:exported="true"
             android:label="Note 9 Reimagined Black"
