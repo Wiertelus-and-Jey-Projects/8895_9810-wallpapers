@@ -58,7 +58,7 @@ final class Catalog {
             new Section("Extra", "s10_extra_", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10")),
         new Phone("n10", "Galaxy Note 10+",
             new Section("Animated", "n10_live_", "silver", "black"),
-            new Section("Note 10 Reimagined", "n10_re_live_", "black"),
+            new Section("Note 10 Reimagined", "n10_re_live_", "silver", "black"),
             new Section("Lock screen", "n10_lock_", "aqua", "sunset", "silver", "blue", "pink", "black"),
             new Section("Home screen", "n10_home_", "aqua", "sunset", "silver", "blue", "pink", "black")),
     };

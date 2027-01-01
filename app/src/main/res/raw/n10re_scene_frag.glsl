@@ -2,11 +2,14 @@
 // Note 10 Reimagined Black: a glass blob in the dark, inspired by Samsung's Note 10 video.
 // Started from Jey's other AI's n10_black_blob_v2.frag; toned down to the original's look:
 // nearly black glass, thin rim lines, narrow light bands, a soft blue glow inside.
+// uLight = 1: the same glass in a light room, pastel and aqua to the edges, white highlights,
+// like Samsung's silver video. In between the dark and the light look are blended (AOD <-> lock).
 // uRes = frame size in px, uTime = seconds (30 s loop: 15 s forward, 15 s back).
 // Row 0 is the bottom, like the screen. The wallpaper zooms, fades and blends frames later.
 // Look: lamps are in studio(), their colours in gel()/silk(), shape in map(), speed in setup().
 precision highp float;
 uniform vec2 uRes; uniform float uTime;
+uniform float uLight;   // 0 = black, 1 = silver
 out vec4 fragColor;
 #define AA 1   // the wallpaper polishes the edges afterwards
 const float HALF_LOOP = 15.0;
@@ -105,21 +108,37 @@ vec3 studio(vec3 r){
     return c;
 }
 vec3 film(vec3 x){ return 1.0-exp(-x*0.75); }
+// The bright studio: a pale grey-lavender room, lighter to the upper right, with soft pastel glows.
+vec3 room(vec3 r){
+    vec3 c = mix(vec3(0.76,0.78,0.87), vec3(0.98,0.99,1.0), smoothstep(-0.7,0.8,dot(r,normalize(vec3(0.55,0.55,0.6)))));
+    c += vec3(-0.10,0.06,0.08)*along(r,vec3(-0.9,0.2,-0.3),0.7);    // aqua from the left
+    c += vec3(0.06,-0.06,0.02)*along(r,vec3(-0.4,-0.8,0.2),0.5);    // pink from below
+    c += vec3(-0.06,0.05,-0.02)*along(r,vec3(0.6,-0.6,0.3),0.5);    // mint lower right
+    return c;
+}
+// Behind the glass: light to the upper right, lavender grey to the lower left.
+vec3 backdrop(vec2 uv){
+    float k = smoothstep(-1.1,0.6,0.55*uv.x+0.8*uv.y);
+    return mix(vec3(0.80,0.81,0.88), vec3(0.97,0.98,0.99), k);
+}
+float lum(vec3 c){ return dot(c,vec3(0.3,0.55,0.15)); }
+vec3 darkLook(vec3 c){ return max(film(c)-0.014,0.0)*1.02; }
 vec3 shade(vec2 uv){
     vec3 ro=vec3(uv,1.6), rd=vec3(0,0,-1);
-    if(length(uv)>1.25) return vec3(0);
+    vec3 bg=backdrop(uv)*uLight;
+    if(length(uv)>1.25) return bg;
     float z=0.0,d=1.0;
     float pz=0.0;
     for(int i=0;i<110;i++){ d=map(ro+rd*z); if(d<0.0004||z>3.2) break; pz=z; z+=d; }
     if(d<0.0){ float a=pz,b=z; for(int i=0;i<10;i++){ z=0.5*(a+b); if(map(ro+rd*z)<0.0) b=z; else a=z; } d=0.0; }
-    if(z>3.2||d>0.004) return vec3(0);
+    if(z>3.2||d>0.004) return bg;
     vec3 p=ro+rd*z, n=nor(p);
     float ndv=clamp(-dot(n,rd),0.0,1.0);
     float F=0.05+0.95*pow(1.0-ndv,5.0);
     vec3 col=studio(reflect(rd,n));
     // inside the glass: 2 bounces
     vec3 dir=refract(rd,n,1.0/1.33), q=p-n*0.012; float amp=1.0-F; vec3 tint=vec3(0.75,0.40,0.55);
-    vec3 acc=vec3(0);
+    vec3 acc=vec3(0), exitDir=rd;
     for(int b=0;b<2;b++){
         float s=0.02;
         for(int i=0;i<36;i++){ float di=-map(q+dir*s); if(di<0.0008) break; s+=max(di,0.003); if(s>3.0) break; }
@@ -127,16 +146,30 @@ vec3 shade(vec2 uv){
         vec3 o=refract(dir,ni,1.33);
         float c0=clamp(-dot(dir,ni),0.0,1.0);
         float f=dot(o,o)<0.01?1.0:0.06+0.94*pow(1.0-c0,5.0);
+        if(b==0 && f<1.0) exitDir=o;
         if(f<1.0) acc+=studio(o)*tint*amp*(1.0-f)*0.85;
         amp*=mix(f,1.0,0.25); dir=reflect(dir,ni); q+=ni*0.012;
     }
     col+=acc;
     float g=1.0-ndv;
     float side=0.35+0.65*smoothstep(0.1,0.9,abs(n.y));
-    col+=vec3(0.58,0.45,0.36)*pow(g,16.0)*0.6*side;
-    col+=vec3(0.9,0.45,0.25)*pow(g,30.0)*1.6;          // the thin warm outline around the whole blob
-    col+=vec3(0.24,0.10,0.08)*pow(g,8.0)*0.15*side;
-    return col*smoothstep(0.0,0.03,ndv);
+    vec3 rim=col;
+    rim+=vec3(0.58,0.45,0.36)*pow(g,16.0)*0.6*side;
+    rim+=vec3(0.9,0.45,0.25)*pow(g,30.0)*1.6;          // the thin warm outline around the whole blob
+    rim+=vec3(0.24,0.10,0.08)*pow(g,8.0)*0.15*side;
+    vec3 dark=darkLook(rim*smoothstep(0.0,0.03,ndv));
+    if(uLight<=0.0) return dark;
+    // Pastel glass: the room seen through it, a soap-film shimmer stronger to the edges,
+    // the lamps of the dark studio as white highlights, thin dark lines at the rim.
+    float hue = 1.2*ndv + 0.35*sin(2.6*p.x+1.9*p.y-1.3*p.z) + 0.03*gT;
+    vec3 irid = 0.5+0.5*cos(6.2832*(hue+vec3(0.0,0.33,0.67)));
+    vec3 tintB = mix(vec3(1.0), irid, 0.05+0.22*g*g);
+    tintB = mix(tintB, vec3(0.36,0.86,0.88), 0.75*pow(g,2.2));          // aqua towards the edges
+    vec3 through = mix(room(exitDir), vec3(1.0), 0.45)*tintB*1.05;       // the glass glows whiter than the room
+    vec3 glass = mix(through, room(reflect(rd,n)), F);
+    glass += vec3(1.0,1.0,1.02)*clamp(lum(col)*0.55,0.0,1.0);           // highlights where the black one has lines
+    glass = mix(glass, vec3(0.16,0.22,0.42), 0.85*pow(g,14.0));          // dark outline
+    return mix(dark, clamp(glass,0.0,1.0), uLight);
 }
 void main(){
     setup(pingpong(uTime));
@@ -144,9 +177,8 @@ void main(){
     for(int i=0;i<AA;i++)for(int j=0;j<AA;j++){
         vec2 f=gl_FragCoord.xy+(vec2(i,j)+0.5)/float(AA)-0.5;
         vec2 uv=(vec2(f.x,uRes.y-f.y)-CENTER*uRes)/min(uRes.x,uRes.y); uv.y=-uv.y; // short side: also right on a sideways tablet
-        c+=film(shade(uv));
+        c+=shade(uv);
     }
     c/=float(AA*AA);
-    c=max(c-0.014,0.0)*1.02;
     fragColor=vec4(c,1);
 }

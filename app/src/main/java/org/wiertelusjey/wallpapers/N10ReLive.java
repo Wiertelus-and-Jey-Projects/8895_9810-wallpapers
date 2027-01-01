@@ -38,6 +38,10 @@ public abstract class N10ReLive extends LiveWallpaper {
         this.color = color;
     }
 
+    public static final class Silver extends N10ReLive {
+        public Silver() { super("silver"); }
+    }
+
     public static final class Black extends N10ReLive {
         public Black() { super("black"); }
     }
@@ -49,7 +53,12 @@ public abstract class N10ReLive extends LiveWallpaper {
 
     @Override
     boolean supportsAod() {
-        return true;
+        return true; // silver shows the dark look there
+    }
+
+    /** Silver: the same glass in a light room, like Samsung's silver video; dark on the AOD. */
+    private boolean bright() {
+        return "silver".equals(color);
     }
 
     @Override
@@ -76,7 +85,9 @@ public abstract class N10ReLive extends LiveWallpaper {
         private static final int AOD_DRIFT_TICKS = 60;
         /** Out of the AOD the glass starts moving again within this time. */
         private static final long RESUME_MS = 900L;
-        /** Drawn this wide across the short side, then polished to twice that. */
+        /** Silver: from the dark look (AOD, screen just on) to the light room. */
+        private static final long LIGHT_MS = 1400L;
+        /** Drawn this wide across the short side, then polished to twice that (the full screen of most phones). */
         private static final int SCENE_SIDE = 540;
 
         private final Surface surface;
@@ -99,6 +110,9 @@ public abstract class N10ReLive extends LiveWallpaper {
         /** Leaving the AOD: the still picture comes to life, no fade from black. */
         private boolean fromAod;
         private long resumeStartMs;
+        private boolean lightUp;
+        private long lightStartMs;
+        private float lightFrom;
 
         // Read by the GL thread
         private volatile double time = 37.0; // a nice shape to start with
@@ -107,9 +121,14 @@ public abstract class N10ReLive extends LiveWallpaper {
         private volatile float level;
         private volatile float shiftX, shiftY;
         private volatile boolean aodFrame;
+        /** 0 = the dark look, 1 = the light room (silver only). */
+        private volatile float light;
+        /** Set when the drawn frames no longer fit (AOD look): the GL thread draws anew. */
+        private volatile boolean flushFrames;
 
         // GL thread
-        private int sceneProgram, sceneRes, sceneTime;
+        private int sceneProgram, sceneRes, sceneTime, sceneLight;
+        private float decodingLight;
         private int cleanProgram, cleanFrame, cleanStep, cleanOut;
         private int showProgram, showA, showB, showMix, showZoom, showShift, showLevel;
         private int rawTex, rawBuf;
@@ -170,7 +189,19 @@ public abstract class N10ReLive extends LiveWallpaper {
             sweeping = false;
         }
 
+        /** Silver: the light comes on, from wherever it is. */
+        private void startLightUp() {
+            if (!bright() || light >= 1f) return;
+            lightFrom = light;
+            lightStartMs = SystemClock.uptimeMillis();
+            lightUp = true;
+        }
+
         private void finishPendingAnims() {
+            if (lightUp) {
+                light = 1f;
+                lightUp = false;
+            }
             if (entering) {
                 in = 1f;
                 entering = false;
@@ -188,6 +219,11 @@ public abstract class N10ReLive extends LiveWallpaper {
             long now = SystemClock.uptimeMillis();
             float resume = Math.min(1f, (now - resumeStartMs) / (float) RESUME_MS);
             time += dt * speed * ease.getInterpolation(resume);
+            if (lightUp) {
+                float t = Math.min(1f, (now - lightStartMs) / (float) LIGHT_MS);
+                light = lightFrom + (1f - lightFrom) * ease.getInterpolation(t);
+                if (t >= 1f) lightUp = false;
+            }
             // The burn-in drift of the AOD goes back to the middle.
             float back = (float) Math.exp(-dt * 4f);
             shiftX *= back;
@@ -255,6 +291,8 @@ public abstract class N10ReLive extends LiveWallpaper {
             if (mode == BLACK && !aodActive) return;
             mode = BLACK;
             fromAod = false;
+            lightUp = false;
+            light = 0f;
             stop();
             entering = false;
             sweeping = false;
@@ -279,8 +317,9 @@ public abstract class N10ReLive extends LiveWallpaper {
                 in = 1f;
                 entering = false;
                 startSweep(HOME_MS, false);
-            } else if (fromAod) {
-                // The AOD picture is already there: it just starts to move.
+            } else if (fromAod || bright()) {
+                // The AOD picture is already there: it just starts to move. Silver also comes
+                // out of the dark look instead of fading in from black, so no white flash.
                 in = 1f;
                 entering = false;
                 home = 0f;
@@ -299,6 +338,7 @@ public abstract class N10ReLive extends LiveWallpaper {
                 entering = true;
                 enterStartMs = SystemClock.uptimeMillis();
             }
+            startLightUp();
             updateLevel();
             if (visible && !aodActive) {
                 surface.requestRender();
@@ -316,7 +356,8 @@ public abstract class N10ReLive extends LiveWallpaper {
             entering = false;
             // From the lock screen, the AOD (NONE) or a dark screen: zoom in like the S9.
             if (fromAod) resumeStartMs = SystemClock.uptimeMillis();
-            startSweep(UNLOCK_MS, true);
+            startSweep(UNLOCK_MS, !bright()); // a flash on white only blinds
+            startLightUp();
             updateLevel();
             if (visible && !aodActive) {
                 surface.requestRender();
@@ -346,6 +387,11 @@ public abstract class N10ReLive extends LiveWallpaper {
             shiftY = 0f;
             // On a drawn frame: it is drawn once, the drift only moves it.
             time = Math.floor(time / STEP) * STEP;
+            if (light > 0f) {
+                lightUp = false;
+                light = 0f;         // silver: the dark look on the AOD
+                flushFrames = true;
+            }
             updateLevel();
             visible(true);
             surface.requestRender();
@@ -377,6 +423,7 @@ public abstract class N10ReLive extends LiveWallpaper {
             sceneProgram = link(R.raw.n10re_scene_frag);
             sceneRes = GLES30.glGetUniformLocation(sceneProgram, "uRes");
             sceneTime = GLES30.glGetUniformLocation(sceneProgram, "uTime");
+            sceneLight = GLES30.glGetUniformLocation(sceneProgram, "uLight");
             cleanProgram = link(R.raw.n10re_clean_frag);
             cleanFrame = GLES30.glGetUniformLocation(cleanProgram, "uFrame");
             cleanStep = GLES30.glGetUniformLocation(cleanProgram, "uStep");
@@ -452,6 +499,7 @@ public abstract class N10ReLive extends LiveWallpaper {
             if (decoding != key) {
                 decoding = key;
                 decodedRows = 0;
+                decodingLight = light; // the same for every slice of a frame
             }
             int n = Math.min(rows, frameH - decodedRows);
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, rawBuf);
@@ -461,6 +509,7 @@ public abstract class N10ReLive extends LiveWallpaper {
             GLES30.glUseProgram(sceneProgram);
             GLES30.glUniform2f(sceneRes, frameW, frameH);
             GLES30.glUniform1f(sceneTime, (float) ((key % LOOP_FRAMES) * STEP));
+            GLES30.glUniform1f(sceneLight, decodingLight);
             drawQuad(sceneProgram);
             GLES30.glDisable(GLES30.GL_SCISSOR_TEST);
             decodedRows += n;
@@ -494,6 +543,11 @@ public abstract class N10ReLive extends LiveWallpaper {
         @Override
         public void onDrawFrame(GL10 gl) {
             if (frameW == 0) return;
+            if (flushFrames) {
+                flushFrames = false;
+                for (int i = 0; i < 3; i++) frameKey[i] = -1;
+                decoding = -1;
+            }
             long start = System.nanoTime();
             float drawDt = lastDrawNanos == 0 ? 0.03f : Math.min(0.1f, (start - lastDrawNanos) / 1e9f);
             lastDrawNanos = start;
